@@ -8,15 +8,15 @@ await Promise.all([{viewport:{width:1100,height:900}},{viewport:{width:375,heigh
  const mid=async l=>{const r=await l.boundingBox();return[r.x+r.width/2,r.y+r.height/2]};
  const drag=async(k,x,y)=>{await p.locator('.stf').first().evaluate(e=>e.scrollIntoView({block:'center'}));await go(await mid(p.locator(`[data-tray$=":${k}"]`).first()),await at(x,y))};
  const st=k=>p.locator(`[data-a$=":${k}"]`).first().click();
- const start=(k,s)=>p.evaluate(([k,s])=>{startDrill([k],'Test',0);drillState.sec=drill(k,s);const it=drillState.sec.items[0];app.querySelector('#items').innerHTML=itemHtml(it);tool='w';bindStaff();redraw(it.id);const G=geo(it),a=it.grade(it.mode==='key'?{none:1}:undefined)[0];
+ const start=(k,s)=>p.evaluate(([k,s])=>{startDrill([k],'Test',0);drillState.sec=drill(k,s);const it=drillState.sec.items[0];app.querySelector('#items').innerHTML=itemHtml(it);tool={};bindStaff();redraw(it.id);const G=geo(it),a=it.grade(it.mode==='key'?{none:1}:undefined)[0];
    return{prompt:it.prompt,clef:it.clef,allowKey:!!it.allowKey,given:it.given,kd:it.kd,G,correct:a.correct,bot:BOT[it.clef]}},[k,s]);
  const grade=()=>p.evaluate(()=>{const it=drillState.sec.items[0];return it.grade(resp(it.id)).map(x=>[x.earned,x.pts,x.yours,x.correct])});
  for(const skill of ['noteWrite','keyWrite','triWrite','scaleWrite','scaleWriteKey','drawInt'])for(let seed=1;seed<=10;seed++){
   const use=skill==='scaleWriteKey'?'scaleWrite':skill,q=await start(use,seed);if(skill==='scaleWriteKey'&&!q.allowKey)continue;n++;
   const y=d=>46+(q.bot+8-d)*5,cx=i=>q.G.x0+i*q.G.cw+q.G.off+7,ps=/([A-G]) (Major|minor)/.exec(q.prompt);
   const sig=ps?await p.evaluate(([k,c])=>sigAcc(MAJSIG[k],c),[ps[1],q.clef]):[];
-  if(/Key$|^keyWrite/.test(skill)){if(!sig.length){if(skill==='keyWrite')await st('none')}else for(const s of sig)await drag(s.a,70,y(s.d))}
-  if(use==='scaleWrite'||use==='triWrite'){const t=await p.evaluate(([k,q,c])=>penta(k,q==='Major'?'M':'m',tonicOct(k,c)),[ps[1],ps[2],q.clef]);let i=0;for(const x of use==='triWrite'?[t[0],t[2],t[4]]:t){const X=cx(use==='triWrite'?0:i);await drag('w',X,y(x.d));if(x.a&&skill!=='scaleWriteKey')await drag(x.a,X-14,y(x.d));i++}}
+  if(skill==='scaleWriteKey'&&sig.length)await st('ks');const G2=await p.evaluate(()=>geo(drillState.sec.items[0]));q.G=G2;if(/Key$|^keyWrite/.test(skill)){if(!sig.length){if(skill==='keyWrite')await st('none')}else for(const s of sig)await drag(s.a,70,y(s.d))}
+  if(use==='scaleWrite'||use==='triWrite'){const t=await p.evaluate(([k,q,c])=>penta(k,q==='Major'?'M':'m',tonicOct(k,c)),[ps[1],ps[2],q.clef]);let i=0;for(const x of use==='triWrite'?[t[0],t[2],t[4]]:t){const X=cx(use==='triWrite'?0:i);await drag(use==='triWrite'?'w':q.kd,X,y(x.d));if(use==='scaleWrite'&&q.kd!=='w')await st('stem-'+await p.evaluate(([d,c])=>stemDir(d,c),[x.d,q.clef]));if(x.a&&skill!=='scaleWriteKey')await drag(x.a,X-14,y(x.d));i++}}
   if(use==='drawInt'){const up=/^Up/.test(q.prompt),sz=+/\d/.exec(q.prompt)[0];await drag('q',cx(0),y(q.given.d+(up?1:-1)*(sz-1)));await st('stem-'+/stem (up|down)/.exec(q.correct)[1])}
   if(use==='noteWrite'){const m=/^([A-G])([♯♭♮]?)/.exec(q.correct),d=await p.evaluate(([l,z])=>{for(let d=z;;d++)if(letter(d)===l)return d},[m[1],q.bot]);await drag(q.kd,cx(0),y(d));if(m[2])await drag({'♯':'#','♭':'b','♮':'n'}[m[2]],cx(0)-14,y(d));if(q.kd!=='w'){const s=await p.evaluate(([d,c])=>stemDir(d,c),[d,q.clef]);await st('stem-'+s)}}
   if(seed===5)await p.screenshot({path:`${out}/drag${ph}-${skill}.png`});

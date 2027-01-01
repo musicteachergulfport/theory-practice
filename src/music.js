@@ -56,7 +56,7 @@ function cell(w,clef,body,o={}){let x=o.clef===false?8:42,s=staffLines(0,w,TOP);
   return svg(w,CELLH,s,o.cls||'')}
 const noteCell=(n,clef,o={})=>cell(o.w||96,clef,(x,t,w)=>noteG(n,clef,(x+w)/2-4,t,{head:'w'}),o);
 const chordCell=(ns,clef,o={})=>cell(o.w||100,clef,(x,t,w)=>chordG(ns,clef,(x+w)/2-2,t),o);
-const scaleCell=(ns,clef,o={})=>cell(o.w||230,clef,(x,t,w)=>{const g=(w-x-12)/5;return ns.map((n,i)=>noteG(n,clef,x+14+i*g,t,{head:'w'})).join('')},o);
+const scaleCell=(ns,clef,o={})=>cell(o.w||230,clef,(x,t,w)=>{const g=(w-x-12)/5;return ns.map((n,i)=>noteG(n,clef,x+14+i*g,t,{head:o.hd||'w',stem:o.hd&&o.hd!=='w'?stemDir(n.d,clef):undefined})).join('')},o);
 function intervalCell(a,b,harm,clef,o={}){return cell(o.w||112,clef,(x,t,w)=>{
   if(!harm)return noteG(a,clef,x+10,t,{head:'h',stem:stemDir(a.d,clef)})+noteG(b,clef,x+38,t,{head:'h',stem:stemDir(b.d,clef)});
   const lo=a.d<b.d?a:b,hi=a.d<b.d?b:a,c=(x+w)/2-10;return noteG(lo,clef,c,t)+noteG(hi,clef,c+(hi.d-lo.d===1?17:0),t)},o)}

@@ -1,7 +1,7 @@
 /* Independent check of every form, 1 to 9999. Recomputes answers from the pictures' data, not from the generator's answers. */
 import fs from 'fs';
 const src=['glyphs','data','music','gen'].map(f=>fs.readFileSync(new URL('../src/'+f+'.js',import.meta.url),'utf8')).join('\n');
-const X=new Function(src+';return{buildTest,gradeTest,drill,SKILLS,TERMS,KEYS,DUR,GROUPS,REQ,midi,letter,clash,BOT,GEN}')();
+const X=new Function(src+';return{buildTest,gradeTest,drill,SKILLS,TERMS,KEYS,DUR,GROUPS,REQ,stemDir,MID,midi,letter,clash,BOT,GEN}')();
 const N=+process.argv[2]||9999,bad={},fail=(k,f)=>{(bad[k]??=[]).push(f)};
 const BAR={'2/4':4,'3/4':6,'4/4':8,'6/4':12,'3/8':3,'6/8':6},dur=m=>m.reduce((a,t)=>a+X.DUR[t],0);
 const sp=new URL('../private/sample-lines.json',import.meta.url),SAMPLE=fs.existsSync(sp)?JSON.parse(fs.readFileSync(sp,'utf8')):[];
@@ -12,7 +12,7 @@ function staffAns(it){const ask=it.grade(undefined)[0],c=ask.correct; // rebuild
       if(it.grade(mk(k==='w'?'h':'w','up'))[0].earned)fail('wrong kind accepted',0);if(it.grade(mk(k,m[4],a==='b'?'':'b'))[0].earned>.5)fail('wrong sign accepted',0);if(it.grade(mk(k,m[4]))[0].earned===1)return mk(k,m[4])}fail('note not drawable',0);return null}
   if(it.mode==='interval'){const m=/^(.), stem (\w+)/.exec(c);const z=+/(\d)/.exec(it.prompt)[1],d=it.given.d+(it.prompt[0]==='U'?1:-1)*(z-1);if(X.letter(d)!==m[1])fail('interval letter',0);return{notes:[[{d,a:''}]],stem:m[2]}}
   if(it.mode==='key')return c==='none'?{none:1,key:[]}:(()=>{const sg=c.split(', ').map(s=>{const p=P(s);return p}),S=[38,35,39,36,33,37,34],F=[34],o=it.clef==='bass'?14:0,k=sg.map((p,i)=>({d:(p.a==='#'?S:F)[i]-o,a:p.a}));k.forEach((n,i)=>X.letter(n.d)!==sg[i].l&&fail('sig order',0));if(k.length>1){if(it.grade({key:[k[1],k[0],...k.slice(2)]})[0].earned)fail('sig order accepted',0)}if(it.grade({key:k.map((n,i)=>i?n:{...n,d:n.d+(n.d>30?-7:7)})})[0].earned)fail('sig octave accepted',0);return{key:k}})();
-  let d=b-1;const ns=c.split(/[ ,]+/).map(s=>{const p=P(s);d=up(p.l,d);return{d:d++,a:p.a}});return it.mode==='triad'?{notes:[ns]}:{notes:ns.map(n=>[n])}}
+  let d=b-1;const ns=c.split(/[ ,]+/).map(s=>{const p=P(s);d=up(p.l,d);return{d:d++,a:p.a}});return it.mode==='triad'?{notes:[ns]}:(()=>{const S=ns.map(n=>({...n,k:it.kd,...(it.kd==='w'?{}:{s:X.stemDir(n.d,it.clef)})})),sc=a=>it.grade({notes:a.map(n=>[n])})[0].earned;if(it.kd!=='w'){if(sc(S.map((n,i)=>i?n:{...n,s:n.s==='up'?'down':'up'}))!==.5&&S[0].d!==X.MID[it.clef])fail('wrong stem not noticed',0)}if(sc(S.map(n=>({...n,k:it.kd==='w'?'q':'w'})))>0)fail('scale kind',0);return{notes:S.map(n=>[n])}})()}
 const seen=new Map,cov=[];
 for(let f=1;f<=N;f++){const t=X.buildTest(f);if(t.pts!==100)fail('total '+t.pts,f);
   const ear=t.secs.filter(s=>s.part==='ear').reduce((a,s)=>a+s.pts,0);if(ear!==10)fail('ear '+ear,f);
@@ -25,7 +25,11 @@ for(let f=1;f<=N;f++){const t=X.buildTest(f);if(t.pts!==100)fail('total '+t.pts,
       if(q==='3/4'&&M.every(m=>/^(hd|qd e (q|rq))$/.test(m.join(' '))))fail('3/4 unclear',f);if(q==='6/8'&&!M.some(m=>/eee|q e q e/.test(m.join(' '))))fail('6/8 unclear',f)}
     if(it.w==='gap'){ts.add(it.ts);const rest=it.m.filter((_,i)=>i!==it.at);if(dur(rest)+X.DUR[it.a]!==BAR[it.ts])fail('gap sum',f);if((it.a[0]==='r')!==(s.kind==='missRest'))fail('gap kind',f)}
     if(s.kind==='match'){if(it.left.length!==17||new Set(it.left).size!==17)fail('match17',f);it.left.forEach((a,i)=>{C.terms.add(a.t);it.left.forEach((b,j)=>i<j&&X.clash(a,b)&&fail('clash',f))})}
-    if(s.kind==='find'){if(new Set(it.p.terms).size!==5)fail('find dup',f)}
+    if(s.kind==='find'){if(new Set(it.p.terms).size!==5)fail('find dup',f);
+      const G=it.p.terms.map(t=>it.ring(it.good(t))),carry=it.p.terms.map(t=>it.p.obj.findIndex(o=>o.also.includes(t)));
+      it.p.terms.forEach((t,i)=>it.p.terms.forEach((u,j)=>{if(i>=j)return;if(it.good(t)===it.good(u)||(carry[i]>=0&&carry[i]===it.good(u))||(carry[j]>=0&&carry[j]===it.good(t)))fail('two answers in one place: '+[t,u].sort().join(' + ').replace(/a note \w+ \w+ \d/,'a note'),f);
+        const a=G[i],b=G[j],an=Math.atan2(b.cy-a.cy,b.cx-a.cx),R=e=>e.rx*e.ry/Math.hypot(e.ry*Math.cos(an),e.rx*Math.sin(an));if(Math.hypot(a.cx-b.cx,a.cy-b.cy)<R(a)+R(b)-3)fail('rings collide: '+[t,u].sort().join(' + ').replace(/a note \w+ \w+ \d/,'a note'),f)}));
+      G.forEach(e=>{if(e.cx+e.rx>it.p.w||e.cx-e.rx<-2||e.cy-e.ry<-1||e.cy+e.ry>it.p.h)fail('ring cut off',f)})}
     if(s.kind==='beats'&&!it.ansT[0])fail('beats',f);
     const km=/([A-G]) (Major|minor)/.exec((it.prompt||'')+' '+(s.kind==='triName'?it.ansT[0]:'')+(it.suf?' '+it.ansT[0]+' '+it.suf:''));if(km)(C.keys[s.kind+km[2]]??=new Set).add(km[1]);
   }

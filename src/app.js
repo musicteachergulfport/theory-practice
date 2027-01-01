@@ -1,7 +1,7 @@
 /* ---------- Saved on this device only ---------- */
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('g6t.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('g6t.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('g6t.'+k)}catch{}}};
 const $=(s,e=document)=>e.querySelector(s),app=$('#app'),pad=$('#pad');
-let T=null,at=0,act=null,tool='w',drillState=null,lastResult=null;
+let T=null,at=0,act=null,tool={},drillState=null,lastResult=null;
 const on={};                                       // click actions by name
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const[a,...x]=b.dataset.a.split(':');on[a]?.(...x,b)});
 const btn=(a,label,c='')=>`<button type="button" class="${c}" data-a="${a}">${label}</button>`;
@@ -28,20 +28,20 @@ on.home=()=>{pad.hidden=true;act=null;const saved=store.get('test');
 /* ---------- Taking a test ---------- */
 on.new=kind=>begin(nextForm(),kind);
 on.resume=()=>{forget();const s=store.get('test');T=buildTest(s.form,s.kind);T.resp=s.resp||{};at=Math.min(s.at||0,T.secs.length-1);drillState=null;section()};
-function begin(form,kind){forget();T=buildTest(form,kind);T.resp={};at=0;drillState=null;save();section()}
+function begin(form,kind){tool={};forget();T=buildTest(form,kind);T.resp={};at=0;drillState=null;save();section()}
 const save=()=>{if(T&&!drillState)store.set('test',{form:T.form,kind:T.kind,resp:T.resp,at})};
 const resp=id=>(drillState?drillState.resp:T.resp)[id];
 const setResp=(id,v)=>{const R=drillState?drillState.resp:T.resp;if(v===undefined)delete R[id];else R[id]=v;save()};
 const curItems=()=>drillState?drillState.sec.items:T.secs[at].items;
 const findIt=id=>curItems().find(i=>i.id===id);
 function answered(it){const v=resp(it.id);if(v===undefined)return 0;if(it.slots)return it.slots.every((p,i)=>v[i]&&p.every(q=>PART[q].optional||v[i][q]!==undefined));if(it.w==='match')return it.right.every((_,i)=>v[i]!=null);if(it.w==='find')return it.p.terms.every((_,i)=>v[i]!=null);if(it.w==='bars')return v.length>0;if(it.w==='staff'){if(it.mode==='key')return !!(v.none||v.key?.length);if(it.mode==='interval'||it.mode==='note')return !!(v.notes?.[0]?.[0]&&(v.stem||v.notes[0][0].k==='w'));return gotNotes(v).length>=(it.mode==='triad'?3:5)}return 1}
-function section(){const s=T.secs[at];pad.hidden=true;act=null;const last=at===T.secs.length-1;
+function section(){const s=T.secs[at];pad.hidden=true;act=null;hush();const last=at===T.secs.length-1;
   const undone=i=>!T.secs[i].items.every(answered);
   view(`<header class="bar">${btn('home','Save and exit','link')}<span>Form ${T.form}</span></header>
   <nav class="steps" aria-label="Questions">${T.secs.map((x,i)=>`<button type="button" data-a="go:${i}" class="${i===at?'now':''} ${undone(i)?'':'done'}" aria-label="Question ${i+1}: ${x.title}${undone(i)?'':', answered'}" ${i===at?'aria-current="step"':''}></button>`).join('')}</nav>
   <main class="sheet"><p class="where">${{ear:'Ear training',theory:'Written theory',history:'Music history'}[s.part]}, question ${s.num}</p><h1>${s.title} <span class="pp">(${s.pts} point${s.pts>1?'s':''})</span></h1><p class="instr">${s.instr}</p><div id="items" class="k-${s.kind}">${s.items.map(itemHtml).join('')}</div>${s.part==='ear'?'<p class="hint">No sound? Turn up the volume and check that your phone isn’t on silent.</p>':''}</main>
   <div class="foot">${at?btn('go:'+(at-1),'Back','sec'):'<span></span>'}${last?btn('finish','Finish test','pri'):btn('go:'+(at+1),'Next','pri')}</div>`);bindStaff()}
-on.go=i=>{at=+i;save();section()};
+on.go=i=>{at=+i;save();section();lookForUpdate().then(()=>update(1))};
 on.finish=()=>{const open=T.secs.map((s,i)=>[s,i]).filter(([s])=>!s.items.every(answered));if(open.length&&!T.warned){T.warned=1;const f=$('.foot');f.insertAdjacentHTML('beforebegin',`<div class="warn" role="alert"><p>${open.length} question${open.length>1?'s are':' is'} not finished:</p><p>${open.map(([s,i])=>btn('go:'+i,s.title,'link')).join(' ')}</p><p>Finish those, or press “Finish test” again to turn it in as it is.</p></div>`);$('.warn').scrollIntoView({block:'center'});return}
   const g=gradeTest(T,T.resp);record(g.atoms);store.del('test');lastResult={t:T,g,when:new Date};results()};
 
@@ -58,7 +58,7 @@ function itemHtml(it){const v=resp(it.id),R=`id="i-${it.id}"`;
  if(it.slots)return`<div class="item ${it.cell?'celli':''}" ${R}>${lab(it)}${it.cell?it.cell({end:1,w:130}):''}${it.prompt?`<p class="prompt">${it.prompt}</p>`:''}${it.symName?`<p class="prompt">${cap(it.symName)}</p>`:''}${it.wide?it.wide():''}${it.eq||''}<div class="slots">${it.slots.map((_,i)=>slotBtn(it,i)).join('')}${it.suf?`<span>${it.suf}</span>`:''}</div></div>`;
  if(it.w==='bars'){const g=v||[];return`<div class="item" ${R}><p class="hint">Tap between notes to add or remove a bar line.</p><div class="barrow">${tsSvg(it.ts)}${it.toks.map((t,i)=>tok(t)+(i<it.toks.length-1?`<button type="button" class="bgap ${g.includes(i+1)?'sel':''}" aria-pressed="${g.includes(i+1)}" aria-label="Bar line after note ${i+1}" data-a="bar:${it.id}:${i+1}"></button>`:'')).join('')}${barSvg(1)}</div></div>`}
  if(it.w==='match')return`<div class="item mt" ${R}>${it.right.map((x,i)=>{const a=act&&act.id===it.id&&act.i===i,y=v&&v[i]!=null?it.left[v[i]].t:'';return`<div><button type="button" class="slot wide ${a?'act':''}" data-a="slot:${it.id}:${i}" aria-label="Term for: ${esc(x.say)}${y?', '+y:', empty'}">${y}</button><span>${esc(x.say)}</span></div>`}).join('')}</div>`;
- if(it.w==='find'){const sel=act&&act.id===it.id?act.i:null;return`<div class="item fnd" ${R}>${lab(it)}<p class="fcap">${it.p.cap}</p><div class="opts terms" role="group">${it.p.terms.map((t,i)=>`<button type="button" class="opt ${sel===i?'sel':''} ${v&&v[i]!=null?'has':''}" aria-pressed="${sel===i}" data-a="term:${it.id}:${i}"><b>${String.fromCharCode(65+i)}</b> ${t}</button>`).join('')}</div><div class="scroll" data-find="${it.id}">${it.draw((v||[]).map((k,i)=>k!=null?[k,String.fromCharCode(65+i)]:null).filter(Boolean))}</div><p class="hint">${sel===null?(v&&it.p.terms.every((_,i)=>v[i]!=null)?'To change one, choose its term, then tap a new place.':'Choose a term first.'):`Now tap an example of “${it.p.terms[sel]}” in the music.`}</p><div class="tools"><button type="button" class="opt" data-a="fd:${it.id}:undo" ${HIST[it.id]?.length?'':'disabled'}>Undo</button><button type="button" class="opt" data-a="fd:${it.id}:clear" ${v&&v.some(x=>x!=null)?'':'disabled'}>Clear</button></div></div>`}
+ if(it.w==='find'){const sel=act&&act.id===it.id?act.i:null;return`<div class="item fnd" ${R}>${lab(it)}<p class="fcap">${it.p.cap}</p><div class="opts terms" role="group">${it.p.terms.map((t,i)=>`<button type="button" class="opt ${sel===i?'sel':''} ${v&&v[i]!=null?'has':''}" aria-pressed="${sel===i}" data-a="term:${it.id}:${i}"><b>${String.fromCharCode(65+i)}</b> ${t}</button>`).join('')}</div><div class="scroll" data-find="${it.id}">${it.draw((v||[]).map((k,i)=>k!=null?[k,String.fromCharCode(65+i)]:null).filter(Boolean))}</div><p class="hint">${sel===null?(v&&it.p.terms.every((_,i)=>v[i]!=null)?'To change one, choose its term, then tap a new place. <span class="slide">Slide the music sideways to see the rest.</span>':'Choose a term first.'):`Now tap an example of “${it.p.terms[sel]}” in the music.`}</p><div class="tools"><button type="button" class="opt" data-a="fd:${it.id}:undo" ${HIST[it.id]?.length?'':'disabled'}>Undo</button><button type="button" class="opt" data-a="fd:${it.id}:clear" ${v&&v.some(x=>x!=null)?'':'disabled'}>Clear</button></div></div>`}
  if(it.w==='staff')return staffHtml(it)}
 function redraw(id){const it=findIt(id),el=$('#i-'+id),sc=el.querySelector('.scroll')?.scrollLeft,ae=document.activeElement?.dataset||{},f=ae.a,tf=ae.tray;el.outerHTML=itemHtml(it);const n=$('#i-'+id);if(sc)n.querySelector('.scroll').scrollLeft=sc;if(f)n.querySelector(`[data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true});if(tf)n.querySelector(`[data-tray="${CSS.escape(tf)}"]`)?.focus({preventScroll:true});bindStaff(n)}
 on.pick=(id,i)=>{setResp(id,+i);redraw(id)};
@@ -91,22 +91,23 @@ document.addEventListener('keydown',e=>{if(!act||pad.hidden||e.ctrlKey||e.metaKe
 const STEMMED=it=>it.mode==='interval'||it.mode==='note',SIGN=k=>'#bn'.includes(k),SH=134,STOP=46;
 const TRAY=it=>it.mode==='key'?['#','b']:['w','h','q','#','b','n'];
 const TNM={w:'Whole note',h:'Half note',q:'Quarter note','#':'Sharp',b:'Flat',n:'Natural'};
-const armed=it=>TRAY(it).includes(tool)?tool:TRAY(it)[0];
-function geo(it){const kz=it.mode==='key'||it.allowKey?84:0,cols=it.mode==='scale'?5:it.mode==='key'?0:1,cw=it.mode==='scale'?44:80,x0=42+kz+(it.mode==='interval'?34:8);return{kz,cols,cw,x0,off:it.mode==='triad'?30:16,w:x0+cols*cw+14}}
+const armed=it=>TRAY(it).includes(tool[it.id])?tool[it.id]:TRAY(it)[0]; // each staff remembers its own piece
+const useKey=it=>it.mode==='key'||!!(it.allowKey&&(resp(it.id)?.ks||resp(it.id)?.key?.length));
+function geo(it){const kz=useKey(it)?it.mode==='key'?84:70:0,cols=it.mode==='scale'?5:it.mode==='key'?0:1,cw=it.mode==='scale'?44:80,x0=42+kz+(it.mode==='interval'?34:8);return{kz,cols,cw,x0,off:it.mode==='triad'?30:16,w:x0+cols*cw+14}}
 const colX=(it,G,c)=>G.x0+c*G.cw+G.off,keyX=i=>44+i*11;
 function staffDraw(it){const v=resp(it.id)||{},G=geo(it),c=it.clef,top=STOP;let s='';
-  if(G.kz)s+=`<rect class="kz ${SIGN(armed(it))?'on':''}" x="40" y="${top-30}" width="${G.kz-2}" height="100"/>`;
+  if(G.kz)s+=`<rect class="kz" x="40" y="${top-14}" width="${G.kz-2}" height="68" rx="3"/>`+(it.mode==='key'?'':`<text class="kzt" x="41" y="${top-20}">Key signature</text>`);
   s+=staffLines(0,G.w,top)+clefG(c,4,top)+ln(G.w-.7,top,G.w-.7,top+40,1.3);
   if(G.kz)s+=`<g class="mine">${(v.key||[]).map((k,i)=>gl(AG[k.a],keyX(i),yOf(k.d,c,top))).join('')}</g>`;
   if(it.mode==='interval')s+=noteG(it.given,c,50,top,{head:'q',stem:stemDir(it.given.d,c)});
   const sel=v.sel;(v.notes||[]).forEach((col,ci)=>{if(!col||!col.length)return;const x=colX(it,G,ci);if(sel&&sel[0]===ci&&col[sel[1]]&&(v.notes||[]).flat().filter(Boolean).length>1)s+=`<rect class="seln" x="${x-5}" y="${yOf(col[sel[1]].d,c,top)-5}" width="${col[sel[1]].k==='w'?27:22}" height="10" rx="5"/>`;s+=`<g class="mine">${STEMMED(it)?mineNote(col[0],c,x,top,v.stem):mineChord(col,c,x,top)}</g>`;});
-  return`<svg class="mu edit" style="max-width:${Math.min(440,G.w*1.75)}px" data-staff="${it.id}" viewBox="0 0 ${G.w} ${SH}" fill="currentColor" role="img" aria-label="Staff for ${it.prompt}, ${c} clef">${s}</svg>`}
+  return`<svg class="mu edit" style="max-width:${Math.round(G.w*1.75)}px" data-staff="${it.id}" viewBox="0 0 ${G.w} ${SH}" fill="currentColor" role="img" aria-label="Staff for ${it.prompt}, ${c} clef">${s}</svg>`}
 const trayPic=k=>SIGN(k)?`<svg viewBox="-5 -20 20 40" aria-hidden="true">${gl(AG[k],0,0)}</svg>`:`<svg viewBox="-3 -38 24 46" aria-hidden="true">${noteG({d:BOT.treble,a:''},'treble',0,-40,{head:k,stem:k==='w'?undefined:'up'})}</svg>`;
 function staffHtml(it){const v=resp(it.id)||{},t=(k,l,x='',dis='',al='')=>`<button type="button" class="opt ${x}" ${dis?'disabled':''} ${al?`aria-label="${al}"`:''} data-a="st:${it.id}:${k}">${l}</button>`;const has=v.sel&&v.notes?.[v.sel[0]]?.[v.sel[1]],arm=armed(it);
   const tray=`<div class="tray" role="group" aria-label="Drag onto the staff">${TRAY(it).map(k=>`<button type="button" class="piecebtn ${arm===k?'sel':''} ${SIGN(k)?'sg':''}" data-tray="${it.id}:${k}" aria-pressed="${arm===k}" aria-label="${TNM[k]}">${trayPic(k)}</button>`).join('')}</div>`;
-  const stem=STEMMED(it)?`<span class="grp">${t('stem-up','Stem up',v.stem==='up'?'sel':'',!has||has.k==='w')}${t('stem-down','Stem down',v.stem==='down'?'sel':'',!has||has.k==='w')}</span>`:'';
-  const mv=it.mode==='key'?t('none','No sharps or flats',v.none?'sel':''):`<span class="grp">${t('mv-1','▲','',!has,'Move note up')}${t('mv--1','▼','',!has,'Move note down')}${t('rm','Remove','',!has)}</span>`;
-  return`<div class="item stf" id="i-${it.id}">${lab(it)}<p class="prompt">${it.prompt}</p>${tray}${staffDraw(it)}<div class="tools">${stem}${mv}${t('undo','Undo')}${t('clear','Clear')}</div></div>`}
+  const sd=STEMMED(it)?v.stem:has?.s,stem=STEMMED(it)||it.kd&&it.kd!=='w'||(v.notes||[]).flat().some(n=>n&&n.k!=='w'&&n.k)&&it.mode==='scale'?`<span class="grp">${t('stem-up','Stem up',sd==='up'&&has&&has.k!=='w'?'sel':'',!has||has.k==='w')}${t('stem-down','Stem down',sd==='down'&&has&&has.k!=='w'?'sel':'',!has||has.k==='w')}</span>`:'';
+  const mv=it.mode==='key'?t('none','No sharps or flats',v.none?'sel':''):`<span class="grp">${t('mv-1','▲ Higher','',!has)}${t('mv--1','▼ Lower','',!has)}${t('rm','Remove','',!has)}</span>`;
+  return`<div class="item stf" id="i-${it.id}"><div class="ih">${lab(it)}<p class="prompt">${it.prompt}</p><span class="uc">${t('undo','Undo','',!HIST[it.id]?.length)}${t('clear','Clear','',!((v.notes||[]).flat().filter(Boolean).length||v.key?.length||v.none||v.ks))}</span></div>${tray}${it.allowKey?`<p class="ks">${t('ks',useKey(it)?'Remove the key signature':'Use a key signature')}</p>`:''}${staffDraw(it)}<div class="tools">${stem}${mv}</div></div>`}
 
 /* Where a piece would land: {key:i,d} in the key signature, {c,i} a sign beside an existing note, or {c,d} a note */
 function landing(it,el,k,cx,cy,moving){const r=el.getBoundingClientRect(),G=geo(it),b=BOT[it.clef],x=(cx-r.left)/r.width*G.w,y=(cy-r.top)/r.height*SH,v=resp(it.id)||{};
@@ -116,18 +117,19 @@ function landing(it,el,k,cx,cy,moving){const r=el.getBoundingClientRect(),G=geo(
   if(SIGN(k)){let best=null,bd=46;(v.notes||[]).forEach((col,c)=>col&&col.forEach((n,i)=>{const dx=Math.abs(x-colX(it,G,c)+6),dy=Math.abs(n.d-d)*5,q=dx*.8+dy;if(q<bd&&dy<=16){bd=q;best={c,i,d:n.d}}}));return best}
   return{c:it.mode==='scale'?Math.max(0,Math.min(4,Math.floor((x-G.x0)/G.cw))):0,d}}
 function ghost(it,el,k,L){el.querySelector('.ghost')?.remove();if(!L)return;const G=geo(it),y=yOf(L.d,it.clef,STOP);
-  const h=L.key!=null?gl(AG[k],keyX(L.key),y):SIGN(k)?gl(AG[k],colX(it,G,L.c)-13,y):mineNote({d:L.d,a:'',k},it.clef,colX(it,G,L.c),STOP,STEMMED(it)?'up':undefined);
+  const h=L.key!=null?gl(AG[k],keyX(L.key),y):SIGN(k)?gl(AG[k],colX(it,G,L.c)-13,y):mineNote({d:L.d,a:'',k},it.clef,colX(it,G,L.c),STOP,it.mode==='triad'?undefined:'up');
   const t=document.createElement('div');t.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg"><g class="ghost">${h}</g></svg>`;el.append(t.firstChild.firstChild)}
 const copyNotes=v=>(v.notes||[]).map(c=>c?c.map(n=>({...n})):c);
 function place(it,k,L){push(it);const v={...(resp(it.id)||{})};delete v.none;
   if(L.key!=null){v.key=[...(v.key||[])];v.key[L.key]={d:L.d,a:k}}
-  else{const N=copyNotes(v);if(SIGN(k)){N[L.c][L.i].a=k;v.sel=[L.c,L.i]}
+  else{const N=copyNotes(v);if(SIGN(k)){const n=N[L.c][L.i];n.a=n.a===k&&!L.drop?'':k;v.sel=[L.c,L.i]}
     else{const col=N[L.c]||[],at=col.findIndex(n=>n.d===L.d);
-      if(at>=0){col[at].k=k;v.sel=[L.c,at]}
+      if(at>=0){col[at].k=k;if(k!=='w')col[at].s??='up';v.sel=[L.c,at]}
       else if(it.mode==='triad'){if(col.length>=3){HIST[it.id].pop();say('A triad has three notes. Remove one first.');return}col.push({d:L.d,a:'',k});v.sel=[L.c,col.length-1]}
-      else{col.splice(0,9,{d:L.d,a:'',k});v.sel=[L.c,0]}
+      else{col.splice(0,9,{d:L.d,a:'',k,...(it.mode==='scale'&&k!=='w'?{s:col[0]?.s||'up'}:{})});v.sel=[L.c,0]}
       N[L.c]=col;if(STEMMED(it)&&k!=='w')v.stem??='up'}v.notes=N}
   setResp(it.id,v);redraw(it.id)}
+const hush=()=>{const e=$('#toast');if(e)e.hidden=true};document.addEventListener('pointerdown',hush,true);
 function say(m){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');document.body.append(e)}e.textContent=m;e.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>e.hidden=true,2600)}
 const hintFor=(it,k)=>SIGN(k)&&it.mode!=='key'?'Place the note first, then drop the sign beside it.':'Drop it on the staff.';
 /* one drag at a time: from the tray, or a note already on the staff */
@@ -136,9 +138,18 @@ function dragFrom(e,it,k,from){const el=()=>$(`[data-staff="${it.id}"]`),sx=e.cl
       if(!moved){moved=true;document.body.classList.add('dragging');fl=document.createElement('div');fl.className='fly';fl.innerHTML=trayPic(k);document.body.append(fl)}
       const y=q.clientY-(touch?44:0);fl.style.transform=`translate(${q.clientX}px,${y}px)`;L=landing(it,el(),k,q.clientX,y,from);fl.classList.toggle('over',!!L);ghost(it,el(),k,L)},
     end=q=>{if(q.pointerId!==id)return;removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);document.body.classList.remove('dragging');fl?.remove();el()?.querySelector('.ghost')?.remove();
-      if(q.type==='pointercancel')return;if(moved)from?moveTo(it,from,L):L?place(it,k,L):say(hintFor(it,k));else if(from)pickUp(it,from);else{tool=k;redraw(it.id)}};
+      if(q.type==='pointercancel')return;if(moved)from?moveTo(it,from,L):L?place(it,k,{...L,drop:1}):say(hintFor(it,k));else if(from)pickUp(it,from,landing(it,el(),armed(it),sx,sy));else tapTray(it,k)};
   addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end)}
-function pickUp(it,f){if(f.key!=null)return;const v={...(resp(it.id)||{})};if(SIGN(armed(it))){place(it,armed(it),{c:f.c,i:f.i});return}v.sel=[f.c,f.i];setResp(it.id,v);redraw(it.id)}
+/* a tap on a sign goes straight to the selected note; anything else becomes the piece that taps on the staff will place */
+const lastNote=it=>tool['n'+it.id]||'w';
+/* with the key signature open and a sign chosen, a tap out in the staff means a note */
+const pieceAt=(it,el,x,y)=>{const k=armed(it);return SIGN(k)&&it.allowKey&&useKey(it)&&!landing(it,el,k,x,y)?lastNote(it):k};
+function tapTray(it,k){if(!SIGN(k))tool['n'+it.id]=k;const v=resp(it.id)||{},n=v.sel&&v.notes?.[v.sel[0]]?.[v.sel[1]];if(SIGN(k)&&n&&!useKey(it)){if(SIGN(armed(it)))tool[it.id]=n.k||'w';place(it,k,{c:v.sel[0],i:v.sel[1]});return}
+  tool[it.id]=k;redraw(it.id);if(SIGN(k)&&it.mode!=='key'&&!(v.notes||[]).flat().length&&!useKey(it))say(hintFor(it,k))}
+/* a tap on a note: add the sign, change it to the chosen kind of note, or select it */
+function pickUp(it,f,L){if(f.key!=null)return;const k=armed(it),n=resp(it.id).notes[f.c][f.i];if(SIGN(k)){place(it,k,{c:f.c,i:f.i});return}
+  if(L&&it.mode!=='triad'&&L.d!==n.d){place(it,k,L);return}
+  if((n.k||'w')!==k){place(it,k,{c:f.c,d:n.d});return}const v={...resp(it.id),sel:[f.c,f.i]};setResp(it.id,v);redraw(it.id)}
 function moveTo(it,f,L){push(it);const v={...resp(it.id)};
   if(f.key!=null){v.key=[...v.key];if(L&&L.key!=null)v.key[f.key]={...v.key[f.key],d:L.d};else v.key.splice(f.key,1)}
   else{const N=copyNotes(v),[n]=N[f.c].splice(f.i,1);v.sel=null;if(L){const col=N[L.c]||[];if(it.mode!=='triad')col.length=0;if(!col.some(x=>x.d===L.d))col.push({...n,d:L.d});N[L.c]=col;v.sel=[L.c,col.length-1]}v.notes=N}
@@ -146,25 +157,26 @@ function moveTo(it,f,L){push(it);const v={...resp(it.id)};
 document.addEventListener('pointerdown',e=>{if(e.button)return;const b=e.target.closest('[data-tray]');if(b){const[id,k]=b.dataset.tray.split(':');e.preventDefault();b.focus({preventScroll:true});dragFrom(e,findIt(id),k)}});
 /* keyboard: Enter on a tray piece adds it to the next place, then the arrows move it */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tray]');if(!b||e.detail)return;const[id,k]=b.dataset.tray.split(':'),it=findIt(id),v=resp(id)||{},m=MID[it.clef];
-  if(SIGN(k)&&it.mode!=='key'){if(v.sel)place(it,k,{c:v.sel[0],i:v.sel[1]});else say(hintFor(it,k));return}
+  if(SIGN(k)&&!useKey(it)){if(v.sel)place(it,k,{c:v.sel[0],i:v.sel[1]});else say(hintFor(it,k));return}
   if(SIGN(k)){const n=(v.key||[]).length;if(n<7)place(it,k,{key:n,d:(k==='#'?SHARPS:FLATS)[0]-(it.clef==='bass'?14:0)});return}
   let c=0;if(it.mode==='scale'){c=[0,1,2,3,4].find(i=>!v.notes?.[i]?.length);if(c===undefined)return}
   let d=m;if(it.mode==='triad')while((v.notes?.[0]||[]).some(n=>n.d===d))d+=2;place(it,k,{c,d})});
 function bindStaff(root=app){root.querySelectorAll('[data-staff]').forEach(el=>{const it=findIt(el.dataset.staff),G=geo(it);
    const at=e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*G.w,y=(e.clientY-r.top)/r.height*SH,v=resp(it.id)||{};let hit=null,bd=15;
      (v.key||[]).forEach((n,i)=>{const q=Math.hypot(x-keyX(i)-5,(y-yOf(n.d,it.clef,STOP))*.8);if(q<bd&&q<8){bd=q;hit={key:i,a:n.a}}});
-     (v.notes||[]).forEach((c,ci)=>c&&c.forEach((n,i)=>{const q=Math.hypot(x-colX(it,G,ci)-7,(y-yOf(n.d,it.clef,STOP))*2.4);if(q<bd){bd=q;hit={c:ci,i,a:n.k||'w'}}}));return hit};
-   let down=null;const k=()=>armed(it),show=e=>ghost(it,el,k(),landing(it,el,k(),e.clientX,e.clientY));
+     (v.notes||[]).forEach((c,ci)=>c&&c.forEach((n,i)=>{const q=Math.hypot(x-colX(it,G,ci)-7,(y-yOf(n.d,it.clef,STOP))*(it.mode==='triad'?2.4:1.3));if(q<bd){bd=q;hit={c:ci,i,a:n.k||'w'}}}));return hit};
+   let down=null;const k=()=>armed(it),show=e=>{const q=pieceAt(it,el,e.clientX,e.clientY);ghost(it,el,q,landing(it,el,q,e.clientX,e.clientY))};
    el.onpointerdown=e=>{if(e.button)return;e.preventDefault();const h=at(e);if(h){dragFrom(e,it,h.a,h);return}down=e.pointerId;el.setPointerCapture(down);show(e)};
    el.onpointermove=e=>{if(document.body.classList.contains('dragging'))return;if(down===null&&(e.pointerType!=='mouse'||at(e))){ghost(it,el,k(),null);return}show(e)};
    el.onpointerleave=()=>{if(down===null&&!document.body.classList.contains('dragging'))ghost(it,el,k(),null)};
    el.onpointercancel=()=>{down=null;ghost(it,el,k(),null)};
-   el.onpointerup=e=>{if(down===null)return;down=null;const L=landing(it,el,k(),e.clientX,e.clientY);if(L)place(it,k(),L);else{ghost(it,el,k(),null);say(hintFor(it,k()))}}})}
+   el.onpointerup=e=>{if(down===null)return;down=null;const kk=pieceAt(it,el,e.clientX,e.clientY),L=landing(it,el,kk,e.clientX,e.clientY);if(L){if(!SIGN(kk))tool[it.id]=kk;place(it,kk,L)}else{ghost(it,el,k(),null);say(hintFor(it,k()))}}})}
 const HIST={},forget=()=>Object.keys(HIST).forEach(k=>delete HIST[k]);const push=it=>(HIST[it.id]??=[]).push(JSON.stringify(resp(it.id)??null));
 on.st=(id,k)=>{const it=findIt(id),v={...(resp(id)||{})};
   if(k==='undo'){const h=HIST[id]?.pop();if(h)setResp(id,JSON.parse(h)??undefined);redraw(id);return}push(it);
   if(k==='clear'){setResp(id,undefined);redraw(id);return}if(k==='none'){setResp(id,v.none?undefined:{none:1,key:[]});redraw(id);return}
-  if(k.startsWith('stem-'))v.stem=k.slice(5);
+  if(k==='ks'){if(useKey(it)){delete v.ks;v.key=[];if(SIGN(tool[it.id]))tool[it.id]=lastNote(it)}else{tool['n'+it.id]=SIGN(armed(it))?lastNote(it):armed(it);v.ks=1;tool[it.id]='#'}}
+  else if(k.startsWith('stem-')){if(it.mode==='scale'){if(!v.sel)return;const N=copyNotes(v),n=N[v.sel[0]]?.[v.sel[1]];if(n)n.s=k.slice(5);v.notes=N}else v.stem=k.slice(5)}
   else if(v.sel){const N=copyNotes(v),[c,i]=v.sel,n=N[c]?.[i];if(!n)return;if(k==='rm'){N[c].splice(i,1);v.sel=null}else{const d=n.d+ +k.slice(3),b=BOT[it.clef];if(d>=b-5&&d<=b+13&&!N[c].some(x=>x.d===d))n.d=d}v.notes=N}
   setResp(id,v);redraw(id)};
 document.addEventListener('click',e=>{const sc=e.target.closest('[data-find]');if(!sc)return;const id=sc.dataset.find,it=findIt(id);if(!it||!act||act.id!==id)return;const sv=sc.querySelector('svg'),r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*it.p.w,y=(e.clientY-r.top)/r.height*it.p.h;let best=-1,bd=26;
@@ -197,7 +209,7 @@ on.practice=()=>{const w={};lastResult.g.atoms.filter(a=>a.earned<a.pts).forEach
 /* ---------- Skill practice: one question at a time ---------- */
 on.drill=k=>startDrill(Array(k==='find'||k==='bars'?3:8).fill(k),SKNAME[k]);
 function startDrill(q,title,back){drillState={q,title,back,i:0,right:0,resp:{},seed:Math.floor(Math.random()*1e6)};drillNext()}
-function drillNext(){const D=drillState;if(D.i>=D.q.length)return drillDone();D.sec=drill(D.q[D.i],D.seed+D.i*13);D.done=0;act=null;pad.hidden=true;
+function drillNext(){tool={};const D=drillState;if(D.i>=D.q.length)return drillDone();D.sec=drill(D.q[D.i],D.seed+D.i*13);D.done=0;act=null;pad.hidden=true;
   const s=D.sec;view(`<header class="bar">${btn(D.back?'back':'home',D.back?'Back to results':'Stop','link')}<span>${D.i+1} of ${D.q.length}</span></header><main class="sheet"><p class="where">${D.title}</p><h1>${SKNAME[s.kind]||s.title}</h1><p class="instr">${s.instr}</p><div id="items" class="k-${s.kind} one">${s.items.map(itemHtml).join('')}</div><div id="fb" aria-live="polite"></div></main><div class="foot"><span></span>${btn('check','Check answer','pri')}</div>`);bindStaff();if(s.items[0].slots)on.slot(s.items[0].id,0)}
 on.check=b=>{const D=drillState,it=D.sec.items[0];if(D.done){D.i++;drillNext();return}if(resp(it.id)===undefined){$('#fb').innerHTML='<p class="warn">Answer the question first, then check it.</p>';return}
   const A=it.grade(resp(it.id));record(A);const ok=A.every(a=>a.earned===a.pts);D.right+=A.reduce((s,a)=>s+a.earned,0)/A.reduce((s,a)=>s+a.pts,0);D.done=1;act=null;pad.hidden=true;$('#items').inert=true;
@@ -219,4 +231,9 @@ on.teacher=()=>{pad.hidden=true;const p=teacher();view(`<header class="bar">${bt
   $('#tf').onsubmit=e=>{e.preventDefault();const d=$('#ph').value.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,''),er=$('#te');if(d.length!==10){er.hidden=false;er.textContent='Enter a 10-digit number, with area code.';return}store.set('teacher',d);on.teacher()}};
 const linkFor=p=>location.href.split('#')[0]+'#t='+p;
 on.copylink=async b=>{const i=$('#lk');i.select();try{await navigator.clipboard.writeText(i.value);b.textContent='Copied'}catch{b.textContent='Press and hold to copy'}};on.forget=()=>{store.del('teacher');on.teacher()};
-on.home();
+let fresh_=false;const VERSION='/*VERSION*/';
+async function lookForUpdate(){if(location.protocol!=='https:'||fresh_)return;try{const v=(await(await fetch('version.txt?'+Date.now(),{cache:'no-store'})).text()).trim();fresh_=/^[0-9a-f]{10}$/.test(v)&&v!==VERSION}catch{}}
+const TRIED=()=>{try{return sessionStorage.getItem('g6t.upd')}catch{return 1}};
+async function update(resume){if(!fresh_||Date.now()-(+TRIED()||0)<6e5)return false;try{sessionStorage.setItem('g6t.upd',Date.now());if(resume)sessionStorage.setItem('g6t.resume',1);await fetch(location.pathname,{cache:'reload'});location.reload();return true}catch{return false}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)lookForUpdate()});
+{let r;try{r=sessionStorage.getItem('g6t.resume');sessionStorage.removeItem('g6t.resume')}catch{}if(r&&store.get('test'))on.resume();else{on.home();lookForUpdate().then(()=>{if($('.start'))update(0)})}}
