@@ -457,7 +457,7 @@ const BARS={
  '6/8':['eee eee','q e q e','qd qd','hd','qd q e','q e eee','eee qd','qd rqd','qd eee','eee q e','rqd eee','q e qd','eee q re']};
 const PROOF={'3/4':['q q q','h q','ee q q','q ee q','eeee q','q h','q q rq','ee h','q rh','rh q'],'6/8':['eee eee','q e q e','q e eee','eee q e','qd eee','eee qd']};
 /* Fingerprints of rhythm lines that must never be produced */
-const AVOID=[1768557920, 3181006697, 2962708601, 1076040859, 3472643962, 2740477922, 2879282279, 2340537383, 433227227],hash=s=>[...s].reduce((a,c)=>(Math.imul(a,33)^c.charCodeAt(0))>>>0,5381);
+const AVOID=[1768557920, 3181006697, 2962708601, 1076040859, 3472643962, 2740477922, 2879282279, 2340537383, 433227227, 1498775697, 1820397317, 1037927901, 3345032415, 2042245571],hash=s=>[...s].reduce((a,c)=>(Math.imul(a,33)^c.charCodeAt(0))>>>0,5381);
 const split=s=>s.split(' ');
 const measures=(r,ts,n)=>{const b=r.shuffle(BARS[ts]);let o=b.slice(0,n);if(PROOF[ts]&&!o.some(x=>PROOF[ts].includes(x)))o[r.int(n)]=r.pick(PROOF[ts].filter(x=>!o.includes(x)));return o.map(split)};
 const fresh=(make,sig)=>{let m;do m=make();while(AVOID.includes(hash(sig(m))));return m};
