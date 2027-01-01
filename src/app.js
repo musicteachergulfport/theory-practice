@@ -27,8 +27,8 @@ on.home=()=>{pad.hidden=true;act=null;const saved=store.get('test');
 
 /* ---------- Taking a test ---------- */
 on.new=kind=>begin(nextForm(),kind);
-on.resume=()=>{const s=store.get('test');T=buildTest(s.form,s.kind);T.resp=s.resp||{};at=Math.min(s.at||0,T.secs.length-1);drillState=null;section()};
-function begin(form,kind){T=buildTest(form,kind);T.resp={};at=0;drillState=null;save();section()}
+on.resume=()=>{forget();const s=store.get('test');T=buildTest(s.form,s.kind);T.resp=s.resp||{};at=Math.min(s.at||0,T.secs.length-1);drillState=null;section()};
+function begin(form,kind){forget();T=buildTest(form,kind);T.resp={};at=0;drillState=null;save();section()}
 const save=()=>{if(T&&!drillState)store.set('test',{form:T.form,kind:T.kind,resp:T.resp,at})};
 const resp=id=>(drillState?drillState.resp:T.resp)[id];
 const setResp=(id,v)=>{const R=drillState?drillState.resp:T.resp;if(v===undefined)delete R[id];else R[id]=v;save()};
@@ -58,12 +58,16 @@ function itemHtml(it){const v=resp(it.id),R=`id="i-${it.id}"`;
  if(it.slots)return`<div class="item ${it.cell?'celli':''}" ${R}>${lab(it)}${it.cell?it.cell({end:1,w:130}):''}${it.prompt?`<p class="prompt">${it.prompt}</p>`:''}${it.symName?`<p class="prompt">${cap(it.symName)}</p>`:''}${it.wide?it.wide():''}${it.eq||''}<div class="slots">${it.slots.map((_,i)=>slotBtn(it,i)).join('')}${it.suf?`<span>${it.suf}</span>`:''}</div></div>`;
  if(it.w==='bars'){const g=v||[];return`<div class="item" ${R}><p class="hint">Tap between notes to add or remove a bar line.</p><div class="barrow">${tsSvg(it.ts)}${it.toks.map((t,i)=>tok(t)+(i<it.toks.length-1?`<button type="button" class="bgap ${g.includes(i+1)?'sel':''}" aria-pressed="${g.includes(i+1)}" aria-label="Bar line after note ${i+1}" data-a="bar:${it.id}:${i+1}"></button>`:'')).join('')}${barSvg(1)}</div></div>`}
  if(it.w==='match')return`<div class="item mt" ${R}>${it.right.map((x,i)=>{const a=act&&act.id===it.id&&act.i===i,y=v&&v[i]!=null?it.left[v[i]].t:'';return`<div><button type="button" class="slot wide ${a?'act':''}" data-a="slot:${it.id}:${i}" aria-label="Term for: ${esc(x.say)}${y?', '+y:', empty'}">${y}</button><span>${esc(x.say)}</span></div>`}).join('')}</div>`;
- if(it.w==='find'){const sel=act&&act.id===it.id?act.i:null;return`<div class="item fnd" ${R}>${lab(it)}<p class="fcap">${it.p.cap}</p><div class="opts terms" role="group">${it.p.terms.map((t,i)=>`<button type="button" class="opt ${sel===i?'sel':''} ${v&&v[i]!=null?'has':''}" aria-pressed="${sel===i}" data-a="term:${it.id}:${i}"><b>${String.fromCharCode(65+i)}</b> ${t}</button>`).join('')}</div><div class="scroll" data-find="${it.id}">${it.draw((v||[]).map((k,i)=>k!=null?[k,String.fromCharCode(65+i)]:null).filter(Boolean))}</div><p class="hint">${sel===null?'Choose a term first.':`Now tap an example of “${it.p.terms[sel]}” in the music.`}</p></div>`}
+ if(it.w==='find'){const sel=act&&act.id===it.id?act.i:null;return`<div class="item fnd" ${R}>${lab(it)}<p class="fcap">${it.p.cap}</p><div class="opts terms" role="group">${it.p.terms.map((t,i)=>`<button type="button" class="opt ${sel===i?'sel':''} ${v&&v[i]!=null?'has':''}" aria-pressed="${sel===i}" data-a="term:${it.id}:${i}"><b>${String.fromCharCode(65+i)}</b> ${t}</button>`).join('')}</div><div class="scroll" data-find="${it.id}">${it.draw((v||[]).map((k,i)=>k!=null?[k,String.fromCharCode(65+i)]:null).filter(Boolean))}</div><p class="hint">${sel===null?(v&&it.p.terms.every((_,i)=>v[i]!=null)?'To change one, choose its term, then tap a new place.':'Choose a term first.'):`Now tap an example of “${it.p.terms[sel]}” in the music.`}</p><div class="tools"><button type="button" class="opt" data-a="fd:${it.id}:undo" ${HIST[it.id]?.length?'':'disabled'}>Undo</button><button type="button" class="opt" data-a="fd:${it.id}:clear" ${v&&v.some(x=>x!=null)?'':'disabled'}>Clear</button></div></div>`}
  if(it.w==='staff')return staffHtml(it)}
 function redraw(id){const it=findIt(id),el=$('#i-'+id),sc=el.querySelector('.scroll')?.scrollLeft,ae=document.activeElement?.dataset||{},f=ae.a,tf=ae.tray;el.outerHTML=itemHtml(it);const n=$('#i-'+id);if(sc)n.querySelector('.scroll').scrollLeft=sc;if(f)n.querySelector(`[data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true});if(tf)n.querySelector(`[data-tray="${CSS.escape(tf)}"]`)?.focus({preventScroll:true});bindStaff(n)}
 on.pick=(id,i)=>{setResp(id,+i);redraw(id)};
 on.bar=(id,i)=>{const g=new Set(resp(id)||[]);i=+i;g.has(i)?g.delete(i):g.add(i);setResp(id,g.size?[...g].sort((a,b)=>a-b):undefined);redraw(id)};
 on.term=(id,i)=>{const old=act;act={id,i:+i};if(old&&old.id!==id)redraw(old.id);redraw(id)};
+
+/* Undo takes back the last circle. Clear removes them all. Either way the next empty term is ready to place. */
+on.fd=(id,k)=>{const it=findIt(id),was=act;if(k==='undo'){const h=HIST[id]?.pop();if(h)setResp(id,JSON.parse(h)??undefined)}else{push(it);setResp(id,undefined)}
+  const v=resp(id)||[],n=it.p.terms.findIndex((_,i)=>v[i]==null);act=n<0?null:{id,i:n};if(was&&was.id!==id)redraw(was.id);redraw(id)};
 
 /* Keypad for blanks */
 on.slot=(id,i)=>{const old=act;act={id,i:+i};if(old&&old.id!==id&&$('#i-'+old.id))redraw(old.id);redraw(id);drawPad()};
@@ -156,7 +160,7 @@ function bindStaff(root=app){root.querySelectorAll('[data-staff]').forEach(el=>{
    el.onpointerleave=()=>{if(down===null&&!document.body.classList.contains('dragging'))ghost(it,el,k(),null)};
    el.onpointercancel=()=>{down=null;ghost(it,el,k(),null)};
    el.onpointerup=e=>{if(down===null)return;down=null;const L=landing(it,el,k(),e.clientX,e.clientY);if(L)place(it,k(),L);else{ghost(it,el,k(),null);say(hintFor(it,k()))}}})}
-const HIST={};const push=it=>(HIST[it.id]??=[]).push(JSON.stringify(resp(it.id)??null));
+const HIST={},forget=()=>Object.keys(HIST).forEach(k=>delete HIST[k]);const push=it=>(HIST[it.id]??=[]).push(JSON.stringify(resp(it.id)??null));
 on.st=(id,k)=>{const it=findIt(id),v={...(resp(id)||{})};
   if(k==='undo'){const h=HIST[id]?.pop();if(h)setResp(id,JSON.parse(h)??undefined);redraw(id);return}push(it);
   if(k==='clear'){setResp(id,undefined);redraw(id);return}if(k==='none'){setResp(id,v.none?undefined:{none:1,key:[]});redraw(id);return}
@@ -164,7 +168,7 @@ on.st=(id,k)=>{const it=findIt(id),v={...(resp(id)||{})};
   else if(v.sel){const N=copyNotes(v),[c,i]=v.sel,n=N[c]?.[i];if(!n)return;if(k==='rm'){N[c].splice(i,1);v.sel=null}else{const d=n.d+ +k.slice(3),b=BOT[it.clef];if(d>=b-5&&d<=b+13&&!N[c].some(x=>x.d===d))n.d=d}v.notes=N}
   setResp(id,v);redraw(id)};
 document.addEventListener('click',e=>{const sc=e.target.closest('[data-find]');if(!sc)return;const id=sc.dataset.find,it=findIt(id);if(!it||!act||act.id!==id)return;const sv=sc.querySelector('svg'),r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*it.p.w,y=(e.clientY-r.top)/r.height*it.p.h;let best=-1,bd=26;
-  it.p.obj.forEach((o,i)=>{const dx=Math.max(o.x-x,0,x-o.x-o.w),dy=Math.max(o.y-y,0,y-o.y-o.h),d=Math.hypot(dx,dy)+Math.sqrt(o.w*o.h)/40;if(d<bd){bd=d;best=i}});if(best<0)return;const v=[...(resp(id)||[])];v[act.i]=best;setResp(id,v);
+  it.p.obj.forEach((o,i)=>{const dx=Math.max(o.x-x,0,x-o.x-o.w),dy=Math.max(o.y-y,0,y-o.y-o.h),d=Math.hypot(dx,dy)+Math.sqrt(o.w*o.h)/40;if(d<bd){bd=d;best=i}});if(best<0)return;push(it);const v=[...(resp(id)||[])];v[act.i]=best;setResp(id,v);
   let n=it.p.terms.findIndex((_,i)=>v[i]==null);act=n<0?null:{id,i:n};redraw(id)});
 
 /* ---------- Results ---------- */

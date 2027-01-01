@@ -55,7 +55,7 @@ footer{border-top:1px solid var(--line);padding-top:12px;font-size:14px;color:va
 .celli .slot{min-width:110px}.rhy{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px 2px}.rhy b{font-weight:600;padding:0 3px;font-size:20px}.rhy .tok,.slot .tok,.key .tok,.barrow .tok{flex:none;max-width:none}.gapi .slot{margin:0 6px}
 .barrow{display:flex;flex-wrap:wrap;align-items:center;row-gap:10px}.bgap{width:26px;height:64px;border:0;background:none;padding:0;position:relative}.bgap::after{content:'';position:absolute;left:12px;top:6px;height:46px;width:2px;background:var(--rule)}.bgap:hover{background:var(--wash)}.bgap.sel::after{background:var(--blue);width:4px;left:11px}
 .mt{display:grid!important;gap:10px}.mt div{display:grid;grid-template-columns:minmax(130px,220px) 1fr;gap:14px;align-items:center}.slot.wide{font-size:17px;width:100%;line-height:1.15}
-.fnd{display:block}.fcap{font-family:Besley,serif;font-weight:600;display:inline-block}.fnd .terms{margin:10px 0}.opt.has b{color:var(--blue)}.opt.sel b{color:#fff}.fnd svg{max-width:none;width:max(100%,620px);cursor:pointer}.scroll{overflow-x:auto}
+.fnd{display:block}.fnd .tools{margin-top:8px}.fcap{font-family:Besley,serif;font-weight:600;display:inline-block}.fnd .terms{margin:10px 0}.opt.has b{color:var(--blue)}.opt.sel b{color:#fff}.fnd svg{max-width:none;width:max(100%,620px);cursor:pointer}.scroll{overflow-x:auto}
 .mine{color:var(--blue)}.ghost{opacity:.4;color:var(--blue)}.ans{color:var(--blue)}.seln{fill:#b4c9f6}
 .stf{display:block}.stf .tag,.stf .prompt,.fnd .tag{display:inline-block}.stf .prompt,.fnd .fcap{margin-left:6px}.fnd .terms+.scroll{margin-top:6px}.item+.hint{margin-top:14px}.sheet>.hint{margin-top:22px}.edit{width:100%;display:block!important;touch-action:none;cursor:crosshair;margin:4px 0 8px}.kz{fill:transparent;stroke:var(--line);stroke-dasharray:4 4}.kz.on{fill:var(--wash);stroke:var(--blue)}
 @media(hover:none){.stf .edit{margin-top:10px}}
@@ -537,7 +537,7 @@ for(const g of[4,5,6])GEN['terms'+g]=(r,n)=>({title:`Grade ${g} terms`,instr:'Ch
 const DYN={pp:'pianissimo',p:'piano',mp:'mezzo piano',mf:'mezzo forte',f:'forte',ff:'fortissimo'};
 function melody(r,sig,len,lo,hi){let d=lo+2+r.int(hi-lo-3);const o=[];for(let i=0;i<len;i++){o.push(d);let s;do s=r.pick([1,-1,1,-1,2,-2]);while(d+s<lo||d+s>hi);d+=s}return o}
 function pianoPiece(r){const key=r.pick(['F','G','D','A']),ts=r.pick(['3/4','4/4']),b=+ts[0],W=620,T=44,B=146,X0=104+Math.abs(MAJSIG[key])*10.5,mw=(W-X0-14)/3,obj=[];let s='';
-  const add=(tags,x,y,w,h,m)=>{obj.push({tags,x,y,w,h,m})};
+  const add=(tags,x,y,w,h,m,also=[])=>{obj.push({tags,x,y,w,h,m,also})}; // also: signs this note carries, so tapping the note counts for them
   const sg=sigAcc(MAJSIG[key]),sb=sigAcc(MAJSIG[key],'bass');
   s+=staffLines(22,W,T)+staffLines(22,W,B)+ln(22,T,22,B+40,1.3);
   const bh=B+40-T;s+=`<path transform="translate(8 ${B+40}) scale(.045 ${(-bh/1000).toFixed(4)})" d="${GLYPH.brace.d}"/>`;add(['brace'],4,T,16,bh,0);
@@ -546,11 +546,11 @@ function pianoPiece(r){const key=r.pick(['F','G','D','A']),ts=r.pick(['3/4','4/4
   for(let m=1;m<3;m++){const x=X0+m*mw;s+=ln(x,T,x,B+40,1.3);add(['bar line'],x-4,T,8,bh,m)}s+=ln(W-7,T,W-7,B+40,1.3)+ln(W-2,T,W-2,B+40,4);add(['double bar'],W-10,T,10,bh,3);
   const mel=melody(r,key,b*2,31,37),pos=[];for(let i=0;i<b*2;i++){const m=Math.floor(i/b);pos.push(X0+m*mw+16+(i%b)*(mw-20)/b)}
   mel[b]=mel[b-1];const acc=r.pick([0,1,b+1]);                       // tie crosses the first bar line
-  mel.forEach((d,i)=>{const x=pos[i],dir=stemDir(d,'treble'),y=yOf(d,'treble',T);s+=noteG({d,a:''},'treble',x,T,{head:'q',stem:dir});add(['note'],x-2,y-7,16,14,Math.floor(i/b)+1);
+  mel.forEach((d,i)=>{const x=pos[i],dir=stemDir(d,'treble'),y=yOf(d,'treble',T);s+=noteG({d,a:''},'treble',x,T,{head:'q',stem:dir});add(['note'],x-2,y-7,16,14,Math.floor(i/b)+1,[...(i===acc?['accent']:[]),...(i===b||i===b-1?['tied notes']:[])]);
     if(i===acc){const ay=T-14;s+=gl('accent',x-1,ay+4);add(['accent'],x-4,ay-8,22,14,Math.floor(i/b)+1)}});
   {const d=mel[b],x1=pos[b-1]+6,x2=pos[b]+6,dn=stemDir(d,'treble')==='up',y=yOf(d,'treble',T)+(dn?9:-9),c=dn?11:-11;s+=`<path d="M${x1} ${y}Q${(x1+x2)/2} ${y+c*1.3} ${x2} ${y}Q${(x1+x2)/2} ${y+c*.9} ${x1} ${y}Z"/>`;add(['tied notes'],x1,Math.min(y,y+c),x2-x1,12,1)}
   const last=mel[2*b-1],fin={d:last>34?last-1:last+1,a:''},fx=X0+2*mw+(mw-30)/2;
-  s+=b===4?noteG(fin,'treble',fx,T,{head:'w'}):noteG(fin,'treble',fx,T,{head:'h',stem:stemDir(fin.d,'treble'),dot:1});add(['note'],fx-2,yOf(fin.d,'treble',T)-7,20,14,3);s+=gl('fermata',fx-4,T-10);add(['fermata'],fx-8,T-30,34,24,3);
+  s+=b===4?noteG(fin,'treble',fx,T,{head:'w'}):noteG(fin,'treble',fx,T,{head:'h',stem:stemDir(fin.d,'treble'),dot:1});add(['note'],fx-2,yOf(fin.d,'treble',T)-7,20,14,3,['fermata']);s+=gl('fermata',fx-4,T-10);add(['fermata'],fx-8,T-30,34,24,3);
   for(let m=0;m<3;m++){const d=r.pick([19,20,21,22,23]),x=m===2?fx:X0+m*mw+16,o={head:b===4?'w':'h',stem:b===4?null:stemDir(d,'bass'),dot:b===3};s+=noteG({d,a:''},'bass',x,B,o);add(['note'],x-2,yOf(d,'bass',B)-7,20,14,m+1)}
   const dy=r.pick(Object.keys(DYN));s+=gl(dy,X0+6,T+80);add([DYN[dy]],X0+2,T+64,GLYPH[dy].w*.04+8,22,1);
   const dir=r.pick(['cresc','dim']),hx=X0+mw+14,hw=mw-34;s+=`<g transform="translate(${hx} ${T+66})">${hair(dir,hw)}</g>`;const hn=dir==='cresc'?['crescendo']:['decrescendo','diminuendo'];add(hn,hx,T+64,hw,20,2);
@@ -559,16 +559,16 @@ function pianoPiece(r){const key=r.pick(['F','G','D','A']),ts=r.pick(['3/4','4/4
   else{const x1=X0+12,xm=X0+mw+14;s+=`<path d="M${x1} ${P-12}V${P}H${ps===1?e1:xm}${ps===2?`l7 -11l7 11H${e1}`:''}V${P-12}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;add(['pedal mark'],x1,P-14,e1-x1,16,1)}
   const extra=r.shuffle([r.pick(hn),DYN[dy],r.pick(['brace','bar line','double bar']),'accent',r.pick(['key signature','time signature'])]).slice(0,2);
   return{w:W,h:B+90,body:s,obj,terms:r.shuffle(['tied notes','fermata','pedal mark',...extra]),cap:'For piano'}}
-function violinPiece(r){const key=r.pick(['G','D','A']),ts=r.pick(['3/4','4/4']),b=+ts[0],W=620,T=54,ks=MAJSIG[key]*10.5,X0=72+ks+12,obj=[];let s='';const add=(tags,x,y,w,h,m)=>obj.push({tags,x,y,w,h,m});
+function violinPiece(r){const key=r.pick(['G','D','A']),ts=r.pick(['3/4','4/4']),b=+ts[0],W=620,T=54,ks=MAJSIG[key]*10.5,X0=72+ks+12,obj=[];let s='';const add=(tags,x,y,w,h,m)=>obj.push({tags,x,y,w,h,m,also:[]});
   s+=staffLines(0,W,T)+clefG('treble',4,T)+sigG(sigAcc(MAJSIG[key]),'treble',40,T)+tsG(ts,44+ks,T);add(['key signature'],38,T-6,ks+4,52,0);add(['time signature'],44+ks,T,20,40,0);
   const n=1+2*b+(b-1),mel=melody(r,key,n,31,38),uw=34,mw=(W-X0-uw-10)/(2*b+b-1+.6);const pos=[X0];for(let i=1;i<n;i++)pos.push(X0+uw+8+(i-1)*mw+Math.floor((i-1)/b)*6);
   const bar=x=>{s+=ln(x,T,x,T+40,1.3);add(['bar line'],x-4,T,8,40,0)};bar(pos[1]-10);bar(pos[1+b]-10);bar(pos[1+2*b]-10);
   const lastI=b===4?n-2:n-1;                                            // final note: half or quarter, so the last measure is one beat short
   const N=[];for(let i=0;i<=lastI;i++){const d=mel[i],x=pos[i],y=yOf(d,'treble',T),long=b===4&&i===lastI,dir=stemDir(d,'treble');s+=noteG({d,a:''},'treble',x,T,{head:long?'h':'q',stem:dir});const q=d-30,pl=q%2===0?`a note on line ${q/2+1}`:`a note in space ${(q+1)/2}`;
-    const tags=['note'];if(q>=0&&q<=8)tags.push(pl);if(i===0)tags.push('upbeat');add(tags,x-2,y-7,16,14,i===0?0:Math.floor((i-1)/b)+1);N.push({d,x,y,dir,pl:q>=0&&q<=8?pl:null})}
-  const bow=(i,k)=>{s+=gl(k,N[i].x-1,T-14);add([k==='upBow'?'up bow':'down bow'],N[i].x-4,T-34,20,24,i?1:0)};bow(0,'upBow');bow(1,'downBow');
-  const sl=b===4?[2,4]:[2,3];{const A=N[sl[0]],Z=N[sl[1]],lowY=Math.max(...N.slice(sl[0],sl[1]+1).map(q=>q.dir==='down'?q.y+36:q.y+8)),y=Math.max(lowY+5,T+44);s+=`<path d="M${A.x+6} ${y}Q${(A.x+Z.x)/2+6} ${y+17} ${Z.x+6} ${y}Q${(A.x+Z.x)/2+6} ${y+13} ${A.x+6} ${y}Z"/>`;add(['slur'],A.x+4,y,Z.x-A.x+6,16,1)}
-  for(const i of[1+b,2+b]){const q=N[i],y=q.dir==='up'?q.y+11:q.y-11;const y2=mod(q.d-30,2)===0&&q.d>=30&&q.d<=38?y+(q.dir==='up'?4:-4):y;s+=gl('dot',q.x+3.6,y2);add(['staccato'],q.x-1,y2-6,14,12,2)}
+    const tags=['note'];if(q>=0&&q<=8)tags.push(pl);if(i===0)tags.push('upbeat');add(tags,x-2,y-7,16,14,i===0?0:Math.floor((i-1)/b)+1);N.push({d,x,y,dir,pl:q>=0&&q<=8?pl:null,o:obj.at(-1)})}
+  const bow=(i,k)=>{s+=gl(k,N[i].x-1,T-14);add([k==='upBow'?'up bow':'down bow'],N[i].x-4,T-34,20,24,i?1:0);N[i].o.also.push(k==='upBow'?'up bow':'down bow')};bow(0,'upBow');bow(1,'downBow');
+  const sl=b===4?[2,4]:[2,3];{const A=N[sl[0]],Z=N[sl[1]],lowY=Math.max(...N.slice(sl[0],sl[1]+1).map(q=>q.dir==='down'?q.y+36:q.y+8)),y=Math.max(lowY+5,T+44);s+=`<path d="M${A.x+6} ${y}Q${(A.x+Z.x)/2+6} ${y+17} ${Z.x+6} ${y}Q${(A.x+Z.x)/2+6} ${y+13} ${A.x+6} ${y}Z"/>`;add(['slur'],A.x+4,y,Z.x-A.x+6,16,1);for(let i=sl[0];i<=sl[1];i++)N[i].o.also.push('slur')}
+  for(const i of[1+b,2+b]){const q=N[i],y=q.dir==='up'?q.y+11:q.y-11;const y2=mod(q.d-30,2)===0&&q.d>=30&&q.d<=38?y+(q.dir==='up'?4:-4):y;s+=gl('dot',q.x+3.6,y2);add(['staccato'],q.x-1,y2-6,14,12,2);q.o.also.push('staccato')}
   const rep=r.chance(.5);if(rep)s+=gl('dot',W-20,T+15)+gl('dot',W-20,T+25);s+=ln(W-10,T,W-10,T+40,1.3)+ln(W-3.500,T,W-3.5,T+40,4.5);add([rep?'repeat sign':'double bar'],W-24,T,24,40,3);
   const spots=N.slice(1).filter(q=>q.pl).map(q=>q.pl);const extra=r.shuffle(['slur','staccato',rep?'repeat sign':'double bar']).slice(0,2);
   return{w:W,h:T+88,body:s,obj,terms:r.shuffle(['upbeat',r.pick(['up bow','down bow']),r.pick(spots),...extra]),cap:'For violin'}}
@@ -576,7 +576,7 @@ const FREQ=t=>/^a note/.test(t)?'G5ls':/bow/.test(t)?'G5bow':({'tied notes':'T2b
 const FWHY={'tied notes':'A tie joins two notes that are the <b>same</b> pitch. A slur joins different ones.',fermata:'A fermata looks like an eye above the note. It means hold.','pedal mark':'Pedal marks sit below the staff: Ped. with a star, or a bracket line. They tell you when to press and lift the pedal.',upbeat:'An upbeat is the note before the first full measure. That first bit of music doesn’t have enough beats to be a whole measure.',brace:'The brace is the curly line on the left that joins the two staffs of the grand staff.','bar line':'A bar line crosses the staff and separates two measures.','double bar':'A double bar is the thin and thick pair of lines at the very end.','repeat sign':'A repeat sign looks like a double bar with two dots.',accent:'An accent is the small wedge (>) over one note.','key signature':'The key signature is the group of sharps or flats right after the clef.','time signature':'The time signature is the two stacked numbers near the beginning.',slur:'A slur is a curve over or under <b>different</b> notes. It means play smoothly.',staccato:'A staccato dot sits right above or below the notehead.','up bow':'The up bow sign looks like a V.','down bow':'The down bow sign looks like a square with no bottom.',crescendo:'A crescendo hairpin starts closed and opens up.',decrescendo:'A decrescendo hairpin starts open and closes. It can also be called diminuendo.',diminuendo:'A diminuendo hairpin starts open and closes. It can also be called decrescendo.'};
 function findItem(p){const good=t=>p.obj.findIndex(o=>o.tags.includes(t));const box=(i,L,c)=>{const o=p.obj[i];return`<g class="${c}"><ellipse cx="${o.x+o.w/2}" cy="${o.y+o.h/2}" rx="${Math.max(12,o.w/2+6)}" ry="${Math.max(12,o.h/2+6)}" fill="none" stroke="currentColor" stroke-width="2"/><text x="${o.x+o.w/2+Math.max(12,o.w/2+6)*.72+2}" y="${o.y-5<11?o.y+o.h+16:o.y-5}" font-size="15" font-weight="700">${L}</text></g>`};
   return{w:'find',p,box,good,pts:5,draw(marks=[],c='mine'){return svg(p.w,p.h,p.body+marks.map(([i,L,k])=>box(i,L,k||c)).join(''),'piece')},
-   grade(v){return p.terms.map((t,i)=>{const k=v&&v[i],y=k!==undefined&&k!==null?p.obj[k]:null,ok=!!y&&y.tags.includes(t);const nm=y?(y.tags.find(z=>z!=='note'&&!/^a note/.test(z))||y.tags[y.tags.length-1]):'';
+   grade(v){return p.terms.map((t,i)=>{const k=v&&v[i],y=k!==undefined&&k!==null?p.obj[k]:null,ok=!!y&&(y.tags.includes(t)||y.also.includes(t));const nm=y?(y.tags.find(z=>z!=='note'&&!/^a note/.test(z))||y.tags[y.tags.length-1]):'';
      return atom('find',FREQ(t),`Find: ${t}`,ok,nm,t,FWHY[t]||(/^a note/.test(t)?`Count from the bottom up. The lowest line is line 1, and the lowest space is space 1.`:`The letters ${Object.keys(DYN).find(q=>DYN[q]===t)} stand for ${t}. Dynamics sit near the staff and tell how loud to play.`),{wideC:this.draw([...(y&&!ok?[[k,'yours','mine']]:[]),[good(t),'here','ans']])})})}}}
 GEN.find=(r,n,form)=>({title:'Find it in the music',per:5,instr:'Choose a term, then tap an example of it in the music.',pinstr:'Circle an example of each term in the music and draw a line to the matching term.',items:n===1?[findItem(r.chance(.5)?pianoPiece(r):violinPiece(r))]:[findItem(pianoPiece(r)),findItem(violinPiece(r))]});
 
@@ -668,8 +668,8 @@ on.home=()=>{pad.hidden=true;act=null;const saved=store.get('test');
 
 /* ---------- Taking a test ---------- */
 on.new=kind=>begin(nextForm(),kind);
-on.resume=()=>{const s=store.get('test');T=buildTest(s.form,s.kind);T.resp=s.resp||{};at=Math.min(s.at||0,T.secs.length-1);drillState=null;section()};
-function begin(form,kind){T=buildTest(form,kind);T.resp={};at=0;drillState=null;save();section()}
+on.resume=()=>{forget();const s=store.get('test');T=buildTest(s.form,s.kind);T.resp=s.resp||{};at=Math.min(s.at||0,T.secs.length-1);drillState=null;section()};
+function begin(form,kind){forget();T=buildTest(form,kind);T.resp={};at=0;drillState=null;save();section()}
 const save=()=>{if(T&&!drillState)store.set('test',{form:T.form,kind:T.kind,resp:T.resp,at})};
 const resp=id=>(drillState?drillState.resp:T.resp)[id];
 const setResp=(id,v)=>{const R=drillState?drillState.resp:T.resp;if(v===undefined)delete R[id];else R[id]=v;save()};
@@ -699,12 +699,16 @@ function itemHtml(it){const v=resp(it.id),R=`id="i-${it.id}"`;
  if(it.slots)return`<div class="item ${it.cell?'celli':''}" ${R}>${lab(it)}${it.cell?it.cell({end:1,w:130}):''}${it.prompt?`<p class="prompt">${it.prompt}</p>`:''}${it.symName?`<p class="prompt">${cap(it.symName)}</p>`:''}${it.wide?it.wide():''}${it.eq||''}<div class="slots">${it.slots.map((_,i)=>slotBtn(it,i)).join('')}${it.suf?`<span>${it.suf}</span>`:''}</div></div>`;
  if(it.w==='bars'){const g=v||[];return`<div class="item" ${R}><p class="hint">Tap between notes to add or remove a bar line.</p><div class="barrow">${tsSvg(it.ts)}${it.toks.map((t,i)=>tok(t)+(i<it.toks.length-1?`<button type="button" class="bgap ${g.includes(i+1)?'sel':''}" aria-pressed="${g.includes(i+1)}" aria-label="Bar line after note ${i+1}" data-a="bar:${it.id}:${i+1}"></button>`:'')).join('')}${barSvg(1)}</div></div>`}
  if(it.w==='match')return`<div class="item mt" ${R}>${it.right.map((x,i)=>{const a=act&&act.id===it.id&&act.i===i,y=v&&v[i]!=null?it.left[v[i]].t:'';return`<div><button type="button" class="slot wide ${a?'act':''}" data-a="slot:${it.id}:${i}" aria-label="Term for: ${esc(x.say)}${y?', '+y:', empty'}">${y}</button><span>${esc(x.say)}</span></div>`}).join('')}</div>`;
- if(it.w==='find'){const sel=act&&act.id===it.id?act.i:null;return`<div class="item fnd" ${R}>${lab(it)}<p class="fcap">${it.p.cap}</p><div class="opts terms" role="group">${it.p.terms.map((t,i)=>`<button type="button" class="opt ${sel===i?'sel':''} ${v&&v[i]!=null?'has':''}" aria-pressed="${sel===i}" data-a="term:${it.id}:${i}"><b>${String.fromCharCode(65+i)}</b> ${t}</button>`).join('')}</div><div class="scroll" data-find="${it.id}">${it.draw((v||[]).map((k,i)=>k!=null?[k,String.fromCharCode(65+i)]:null).filter(Boolean))}</div><p class="hint">${sel===null?'Choose a term first.':`Now tap an example of “${it.p.terms[sel]}” in the music.`}</p></div>`}
+ if(it.w==='find'){const sel=act&&act.id===it.id?act.i:null;return`<div class="item fnd" ${R}>${lab(it)}<p class="fcap">${it.p.cap}</p><div class="opts terms" role="group">${it.p.terms.map((t,i)=>`<button type="button" class="opt ${sel===i?'sel':''} ${v&&v[i]!=null?'has':''}" aria-pressed="${sel===i}" data-a="term:${it.id}:${i}"><b>${String.fromCharCode(65+i)}</b> ${t}</button>`).join('')}</div><div class="scroll" data-find="${it.id}">${it.draw((v||[]).map((k,i)=>k!=null?[k,String.fromCharCode(65+i)]:null).filter(Boolean))}</div><p class="hint">${sel===null?(v&&it.p.terms.every((_,i)=>v[i]!=null)?'To change one, choose its term, then tap a new place.':'Choose a term first.'):`Now tap an example of “${it.p.terms[sel]}” in the music.`}</p><div class="tools"><button type="button" class="opt" data-a="fd:${it.id}:undo" ${HIST[it.id]?.length?'':'disabled'}>Undo</button><button type="button" class="opt" data-a="fd:${it.id}:clear" ${v&&v.some(x=>x!=null)?'':'disabled'}>Clear</button></div></div>`}
  if(it.w==='staff')return staffHtml(it)}
 function redraw(id){const it=findIt(id),el=$('#i-'+id),sc=el.querySelector('.scroll')?.scrollLeft,ae=document.activeElement?.dataset||{},f=ae.a,tf=ae.tray;el.outerHTML=itemHtml(it);const n=$('#i-'+id);if(sc)n.querySelector('.scroll').scrollLeft=sc;if(f)n.querySelector(`[data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true});if(tf)n.querySelector(`[data-tray="${CSS.escape(tf)}"]`)?.focus({preventScroll:true});bindStaff(n)}
 on.pick=(id,i)=>{setResp(id,+i);redraw(id)};
 on.bar=(id,i)=>{const g=new Set(resp(id)||[]);i=+i;g.has(i)?g.delete(i):g.add(i);setResp(id,g.size?[...g].sort((a,b)=>a-b):undefined);redraw(id)};
 on.term=(id,i)=>{const old=act;act={id,i:+i};if(old&&old.id!==id)redraw(old.id);redraw(id)};
+
+/* Undo takes back the last circle. Clear removes them all. Either way the next empty term is ready to place. */
+on.fd=(id,k)=>{const it=findIt(id),was=act;if(k==='undo'){const h=HIST[id]?.pop();if(h)setResp(id,JSON.parse(h)??undefined)}else{push(it);setResp(id,undefined)}
+  const v=resp(id)||[],n=it.p.terms.findIndex((_,i)=>v[i]==null);act=n<0?null:{id,i:n};if(was&&was.id!==id)redraw(was.id);redraw(id)};
 
 /* Keypad for blanks */
 on.slot=(id,i)=>{const old=act;act={id,i:+i};if(old&&old.id!==id&&$('#i-'+old.id))redraw(old.id);redraw(id);drawPad()};
@@ -797,7 +801,7 @@ function bindStaff(root=app){root.querySelectorAll('[data-staff]').forEach(el=>{
    el.onpointerleave=()=>{if(down===null&&!document.body.classList.contains('dragging'))ghost(it,el,k(),null)};
    el.onpointercancel=()=>{down=null;ghost(it,el,k(),null)};
    el.onpointerup=e=>{if(down===null)return;down=null;const L=landing(it,el,k(),e.clientX,e.clientY);if(L)place(it,k(),L);else{ghost(it,el,k(),null);say(hintFor(it,k()))}}})}
-const HIST={};const push=it=>(HIST[it.id]??=[]).push(JSON.stringify(resp(it.id)??null));
+const HIST={},forget=()=>Object.keys(HIST).forEach(k=>delete HIST[k]);const push=it=>(HIST[it.id]??=[]).push(JSON.stringify(resp(it.id)??null));
 on.st=(id,k)=>{const it=findIt(id),v={...(resp(id)||{})};
   if(k==='undo'){const h=HIST[id]?.pop();if(h)setResp(id,JSON.parse(h)??undefined);redraw(id);return}push(it);
   if(k==='clear'){setResp(id,undefined);redraw(id);return}if(k==='none'){setResp(id,v.none?undefined:{none:1,key:[]});redraw(id);return}
@@ -805,7 +809,7 @@ on.st=(id,k)=>{const it=findIt(id),v={...(resp(id)||{})};
   else if(v.sel){const N=copyNotes(v),[c,i]=v.sel,n=N[c]?.[i];if(!n)return;if(k==='rm'){N[c].splice(i,1);v.sel=null}else{const d=n.d+ +k.slice(3),b=BOT[it.clef];if(d>=b-5&&d<=b+13&&!N[c].some(x=>x.d===d))n.d=d}v.notes=N}
   setResp(id,v);redraw(id)};
 document.addEventListener('click',e=>{const sc=e.target.closest('[data-find]');if(!sc)return;const id=sc.dataset.find,it=findIt(id);if(!it||!act||act.id!==id)return;const sv=sc.querySelector('svg'),r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*it.p.w,y=(e.clientY-r.top)/r.height*it.p.h;let best=-1,bd=26;
-  it.p.obj.forEach((o,i)=>{const dx=Math.max(o.x-x,0,x-o.x-o.w),dy=Math.max(o.y-y,0,y-o.y-o.h),d=Math.hypot(dx,dy)+Math.sqrt(o.w*o.h)/40;if(d<bd){bd=d;best=i}});if(best<0)return;const v=[...(resp(id)||[])];v[act.i]=best;setResp(id,v);
+  it.p.obj.forEach((o,i)=>{const dx=Math.max(o.x-x,0,x-o.x-o.w),dy=Math.max(o.y-y,0,y-o.y-o.h),d=Math.hypot(dx,dy)+Math.sqrt(o.w*o.h)/40;if(d<bd){bd=d;best=i}});if(best<0)return;push(it);const v=[...(resp(id)||[])];v[act.i]=best;setResp(id,v);
   let n=it.p.terms.findIndex((_,i)=>v[i]==null);act=n<0?null:{id,i:n};redraw(id)});
 
 /* ---------- Results ---------- */
