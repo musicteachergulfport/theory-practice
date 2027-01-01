@@ -351,7 +351,8 @@ function listenFollow(steps,o={}){
     const h=i!=null&&steps[i].length>4?tall(q,m):null;if(h&&h[0]<5)continue;if(h&&p>=(o.pw??.25)&&h[0]>=PK&&h[1]>=UP&&!(t&&(tone(m,mine)||p>(o.pt??2)))){wrong.push({m,p,t:q.t,i:w,sure:!same(w,m)&&(near(gone)||near(dim)||p>=.9)});continue}
     if(near(gone)?p<(t?EX:NEAR):near(dim)?p<(o.dim??.985)||(t&&p<.995):t||p<SURE)continue;wrong.push({m,p,t:q.t,i:w,sure:!same(w,m)&&(i==null||near(gone)||near(dim))})}});
   let n=0,z=0;out.forEach((r,i)=>r.keys.forEach((k,x)=>{if(k&&covered[i][x]){n++;z+=k==='faint'}}));
-  stale=false;return best={steps:out,wrong,upto,done:upto===N&&at[N-1]>=0,shift:s,onehand:n>2&&z/n>.6}}
+  /* the same note in another octave, over a step where everything was heard: an overtone, not a doubt */
+  stale=false;return best={steps:out,wrong:wrong.filter(w=>w.sure||!same(w.i,w.m)||!out[w.i].keys.every(k=>k==='right'||k==='faint')),upto,done:upto===N&&at[N-1]>=0,shift:s,onehand:n>2&&z/n>.6}}
  function closeUp(t){const q=sounds.at(-1);if(!q||q.closed||t-q.t<WIDE+.06)return;q.closed=true;stale=true;if(lv.length){q.lv=Math.max(0,...lv.filter(x=>x[0]>=q.t-.03&&x[0]<=q.t+WIDE).map(x=>x[1]));if(!on&&q.lv>6*floor&&q.keys.some(k=>k[1]>=.5)){on=true;lastStrong=q.t}if(on)top=Math.max(top,q.lv)}else on=true;
   for(const[u,P]of hist)if(u>=q.t-.05&&u<=q.t+WIDE)for(let m=24;m<104;m++)if(P[m]>(q.P[m]||0))q.P[m]=P[m]}
  return{result,sounds,heard,over(){const q=now-lastStrong;return on&&(result().done?q>1.5:q>6)},get quiet(){return now-lastStrong},get started(){return on},
@@ -629,7 +630,7 @@ const on={home,judge,begin,keys,copy,go,look:(i,b)=>look(+i,b),poke:()=>B?.poke(
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const[k,...a]=b.dataset.a.split(':');on[k](...a,b)});
 home();
 /* an old copy kept by the browser replaces itself when the page opens */
-const VERSION='c03a7b2f00';if(location.protocol==='https:')fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{v=v.trim();if(/^[0-9a-f]{10}$/.test(v)&&v!==VERSION&&!ear&&!E&&!P&&!location.search.includes(v))location.replace('?'+v)}).catch(()=>{});
+const VERSION='ee3ec52830';if(location.protocol==='https:')fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{v=v.trim();if(/^[0-9a-f]{10}$/.test(v)&&v!==VERSION&&!ear&&!E&&!P&&!location.search.includes(v))location.replace('?'+v)}).catch(()=>{});
 </script>
 </body>
 </html>
