@@ -95,8 +95,7 @@ function staffDraw(it){const v=resp(it.id)||{},G=geo(it),c=it.clef,top=STOP;let 
   s+=staffLines(0,G.w,top)+clefG(c,4,top)+ln(G.w-.7,top,G.w-.7,top+40,1.3);
   if(G.kz)s+=`<g class="mine">${(v.key||[]).map((k,i)=>gl(AG[k.a],keyX(i),yOf(k.d,c,top))).join('')}</g>`;
   if(it.mode==='interval')s+=noteG(it.given,c,50,top,{head:'q',stem:stemDir(it.given.d,c)});
-  const sel=v.sel;(v.notes||[]).forEach((col,ci)=>{if(!col||!col.length)return;const x=colX(it,G,ci);s+=`<g class="mine">${STEMMED(it)?mineNote(col[0],c,x,top,v.stem):mineChord(col,c,x,top)}</g>`;
-    if(sel&&sel[0]===ci&&col[sel[1]])s+=`<circle class="seln" cx="${x+(col[sel[1]].k==='w'?8:6)}" cy="${yOf(col[sel[1]].d,c,top)}" r="13"/>`});
+  const sel=v.sel;(v.notes||[]).forEach((col,ci)=>{if(!col||!col.length)return;const x=colX(it,G,ci);if(sel&&sel[0]===ci&&col[sel[1]]&&(v.notes||[]).flat().filter(Boolean).length>1)s+=`<rect class="seln" x="${x-5}" y="${yOf(col[sel[1]].d,c,top)-5}" width="${col[sel[1]].k==='w'?27:22}" height="10" rx="5"/>`;s+=`<g class="mine">${STEMMED(it)?mineNote(col[0],c,x,top,v.stem):mineChord(col,c,x,top)}</g>`;});
   return`<svg class="mu edit" style="max-width:${Math.min(440,G.w*1.75)}px" data-staff="${it.id}" viewBox="0 0 ${G.w} ${SH}" fill="currentColor" role="img" aria-label="Staff for ${it.prompt}, ${c} clef">${s}</svg>`}
 const trayPic=k=>SIGN(k)?`<svg viewBox="-5 -20 20 40" aria-hidden="true">${gl(AG[k],0,0)}</svg>`:`<svg viewBox="-3 -38 24 46" aria-hidden="true">${noteG({d:BOT.treble,a:''},'treble',0,-40,{head:k,stem:k==='w'?undefined:'up'})}</svg>`;
 function staffHtml(it){const v=resp(it.id)||{},t=(k,l,x='',dis='',al='')=>`<button type="button" class="opt ${x}" ${dis?'disabled':''} ${al?`aria-label="${al}"`:''} data-a="st:${it.id}:${k}">${l}</button>`;const has=v.sel&&v.notes?.[v.sel[0]]?.[v.sel[1]],arm=armed(it);
