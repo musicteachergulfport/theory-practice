@@ -17,5 +17,6 @@ Student names, scores and the teacher's phone number stay on each person's devic
 ## Credits
 
 - Piano: Salamander Grand Piano by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Notes were trimmed and compressed.
+- Piano listening (`src/piano/ear.js`, `ear.json`): trained on the MAESTRO dataset, Hawthorne et al. 2019, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). For non-commercial use only.
 - Music symbols: Bravura by Steinberg, SIL Open Font License 1.1.
 - Type: Besley and Atkinson Hyperlegible Next, SIL Open Font License 1.1.

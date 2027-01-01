@@ -1,0 +1,16 @@
+.lt{max-width:1040px}.lt h1{margin-top:6px}
+.lt .lead{max-width:62ch;margin-top:8px}
+.takes{list-style:none;padding:0;margin:22px 0 0}
+.takes li{border-bottom:1px solid var(--rule)}.takes li:first-child{border-top:1px solid var(--rule)}
+.takes button{width:100%;min-height:60px;border:0;background:none;color:var(--ink);text-align:left;padding:10px 12px;display:flex;gap:14px;align-items:center;justify-content:space-between;font:inherit;cursor:pointer}
+.takes b{font-weight:650;display:block}.takes small{color:var(--soft);font-size:15px;display:block}.takes .st{color:var(--blue);font-weight:650;white-space:nowrap;flex:none}.takes .st.no{color:var(--soft);font-weight:450}
+@media(hover:hover){.takes button:hover{background:var(--wash)}}
+.pick{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:14px}.pick label{display:grid;gap:4px;font-weight:650;font-size:16px}.pick select{font:inherit;min-height:46px;padding:6px 10px;border:2px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);max-width:100%}
+.score2{margin:18px 0 6px}.score2 svg{display:block;width:100%;height:auto;margin-bottom:4px}
+.nt{color:var(--ink)}.nt.right{color:var(--blue)}.nt.faint{color:#7d9be0}.nt.missed{color:var(--red)}.nt.unsure{color:#8a93a6}
+.nt.wrong{color:var(--red)}
+.say{min-height:64px;display:flex;align-items:center;gap:14px;font-size:21px;font-weight:650}
+.say .dot{width:18px;height:18px;border-radius:50%;background:var(--line);flex:none}.say.live .dot{background:var(--red);transform:scale(var(--l,1))}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}.ask{margin-top:22px;padding-top:18px;border-top:1px solid var(--rule)}.ask p{font-weight:650}
+.found{margin:4px 0 0;padding-left:20px;max-width:62ch}.keyl{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:15px;margin-bottom:12px}.keyl .nt{display:inline-flex;align-items:center;gap:7px;color:var(--soft)}.keyl i{width:15px;height:11px;border-radius:50%;background:var(--blue)}.keyl .faint i{background:#7d9be0}.keyl .wrong i{background:var(--red)}.keyl .missed i,.keyl .unsure i{background:#fff;border:1.5px dashed var(--red)}.keyl .unsure i{border-color:#8a93a6}
+.share{margin:28px 0 40px}
