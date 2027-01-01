@@ -44,5 +44,7 @@ for(let f=1;f<=N;f++){const t=X.buildTest(f);if(t.pts!==100)fail('total '+t.pts,
 for(let i=0;i+4<=cov.length;i++){const s=new Set;const K={};cov.slice(i,i+4).forEach(c=>{c.terms.forEach(t=>s.add(t));for(const k in c.keys)c.keys[k].forEach(x=>(K[k.replace(/Major|minor/,m=>' '+m)]??=new Set).add(x))});if(s.size!==47)fail('terms in 4 forms '+s.size,i+1);
   const topic={};for(const k in K){const q=k.split(' ')[1],g=/^tri/.test(k)?'triads ':/^scale/.test(k)?'scales ':/^keyId/.test(k)?'sig ':'sigwrite ';K[k].forEach(x=>(topic[g+q]??=new Set).add(x))}
   for(const k in topic)if(topic[k].size!==7)fail('keys in 4 forms '+k+topic[k].size,i+1)}
+/* a plain note and a natural are the same note; a sharp or flat is not */
+for(let d=1;d<=400;d++)for(const s of['noteWrite','drawInt']){const it=X.drill(s,d).items[0],v=staffAns(it),n=v.notes[0][0],sc=a=>it.grade({...v,notes:[[{...n,a}]]})[0].earned,pl=!n.a||n.a==='n';for(const a of['','n','#','b'])if((sc(a)===1)!==(pl?a===''||a==='n':a===n.a))fail('natural '+s+a,d)}
 for(const[s]of X.SKILLS)for(let d=1;d<=1500;d++){const q=X.drill(s,d),it=q.items[0];if(!it)fail('drill empty '+s,d);else{const v=right(it)??staffAns(it);const a=it.grade(v);if(a.some(x=>x.earned<x.pts))fail('drill wrong '+s,d);if(a.some(x=>!(x.skill===s||['match'].includes(s))))fail('drill skill '+s+a[0].skill,d)}}
 console.log('forms checked',N,Object.keys(bad).length?'PROBLEMS':'all good');for(const k in bad)console.log(' -',k,bad[k].length,'e.g.',bad[k].slice(0,5).join(','));

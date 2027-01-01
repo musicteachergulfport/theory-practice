@@ -96,7 +96,7 @@ GEN.noteWrite=(r,n)=>{const kinds=r.shuffle(['w','h','q']),cl=clefs(r),signs=n>1
    items:Array.from({length:n},(_,i)=>{const clef=cl[i%2],kd=kinds[i],a=signs[i%2],b=BOT[clef];let x;do x={d:b+r.int(9),a};while(['E♯','B♯','F♭','C♭'].includes(nname(x)));
     const L=letter(x.d),nm=L+(a?ASYM[a]:''),right=kd==='w'?undefined:stemDir(x.d,clef),pic=(m,hd,st,c)=>cell(110,clef,(q,y)=>noteG(m,clef,q+26,y,{head:hd,stem:hd==='w'?undefined:st}),{end:1,cls:c});
     return{w:'staff',mode:'note',clef,kd,prompt:`${cap(KN[kd])} note, ${nm}`,blank:()=>blankCell(150,clef),key:()=>pic(x,kd,right,'ans'),
-     grade(v){const k=v&&v.notes&&v.notes[0]&&v.notes[0][0],hd=k?k.k||kd:kd,pOk=!!k&&letter(k.d)===L,aOk=!!k&&(k.a||'')===a,nOk=pOk&&aOk&&hd===kd,sOk=!!k&&hd!=='w'&&!!v.stem&&(k.d===MID[clef]||v.stem===stemDir(k.d,clef)),near=k&&pOk?k.d:x.d,want=kd==='w'?undefined:stemDir(near,clef);let why='';
+     grade(v){const k=v&&v.notes&&v.notes[0]&&v.notes[0][0],hd=k?k.k||kd:kd,pOk=!!k&&letter(k.d)===L,aOk=!!k&&ACC[k.a||'']===ACC[a],nOk=pOk&&aOk&&hd===kd,sOk=!!k&&hd!=='w'&&!!v.stem&&(k.d===MID[clef]||v.stem===stemDir(k.d,clef)),near=k&&pOk?k.d:x.d,want=kd==='w'?undefined:stemDir(near,clef);let why='';
       if(k){if(hd!==kd)why+=`You drew a ${KN[hd]} note. ${SYMTIP[kd]} `;if(!pOk)why+=`You drew ${letter(k.d)}. ${PLACE[clef]} `;else if(!aOk)why+=a?`It needs a ${a==='#'?'sharp':a==='b'?'flat':'natural'} in front of the note. `:'It needs no sign in front of the note. '}else why+=PLACE[clef]+' ';
       if(kd!=='w'&&!sOk)why+=want==='down'?'Notes on the middle line or higher have stems down, on the left side.':'Notes below the middle line have stems up, on the right side.';
       return[atom('noteWrite',k&&!pOk?'T1c':k&&hd!==kd?'T1a':k&&!aOk?'T1d':nOk&&kd!=='w'&&!sOk?'T1s':'T1c',`Draw: ${this.prompt.toLowerCase().replace(/[^ ]+$/,nm)}`,kd==='w'?nOk:(nOk?.5:0)+(sOk?.5:0),k?`${nname(k)}, ${KN[hd]} note${hd==='w'?'':v.stem?', stem '+v.stem:', no stem'}`:'',`${nm}, ${KN[kd]} note${want?', stem '+want:''}`,why.trim(),{figY:k?pic(k,hd,v.stem,'mine'):'',figC:pic({d:near,a},kd,want,'ans')})]}}})}};
@@ -105,8 +105,8 @@ GEN.drawInt=(r,n)=>{const sizes=r.shuffle([2,3,4,5,6,7,8]).slice(0,n),cl=clefs(r
    items:sizes.map((z,i)=>{const clef=cl[i%2],b=BOT[clef],up=n===1?r.chance(.5):dirs[i],s=up?b-1+r.int(11-z+1):b+9-r.int(11-z+1),t=s+(up?1:-1)*(z-1),giv={d:s,a:''},lab=`${up?'Up':'Down'} a${z===8?'n':''} ${ORD[z]}`;
     const right=stemDir(t,clef),pic=(d,st,c,hd='q',a='')=>cell(150,clef,(x,y)=>noteG(giv,clef,x+14,y,{head:'q',stem:stemDir(s,clef)})+(d===null?'':`<g class="${c}">${noteG({d,a},clef,x+62,y,{head:hd,stem:hd==='w'?undefined:st})}</g>`),{end:1});
     return{w:'staff',mode:'interval',clef,given:giv,prompt:lab,blank:()=>cell(150,clef,(x,y)=>noteG(giv,clef,x+12,y,{head:'q',stem:stemDir(s,clef)})),key:()=>pic(t,right,'ans'),
-     grade(v){const k=v&&v.notes&&v.notes[0]&&v.notes[0][0],kw=k?kindWrong([k],'q'):'',nOk=!!k&&k.d===t&&!kw&&!k.a,sOk=!!k&&k.k!=='w'&&!!v.stem&&(k.d===MID[clef]||v.stem===stemDir(k.d,clef));let why=kw;
-      if(k&&k.a)why+='This one needs no sharp or flat. ';
+     grade(v){const k=v&&v.notes&&v.notes[0]&&v.notes[0][0],kw=k?kindWrong([k],'q'):'',nOk=!!k&&k.d===t&&!kw&&!ACC[k.a||''],sOk=!!k&&k.k!=='w'&&!!v.stem&&(k.d===MID[clef]||v.stem===stemDir(k.d,clef));let why=kw;
+      if(k&&ACC[k.a||''])why+='This one needs no sharp or flat. ';
       if(!k||k.d!==t)why+=`Count the given note as 1 and go ${up?'up':'down'}: ${Array.from({length:z},(_,j)=>letter(s+(up?j:-j))+' '+(j+1)).join(', ')}. `;
       if(!sOk)why+=k&&k.k!=='w'&&!v.stem?'The note still needs a stem. ':'';
       if(!sOk||!nOk)why+=right==='down'?'Notes on the middle line or higher have stems down, on the left side.'+(t===MID[clef]?' On the middle line, up is fine too.':''):'Notes below the middle line have stems up, on the right side.';
