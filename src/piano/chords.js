@@ -26,7 +26,11 @@ function listenChords(steps,o={}){
   const got=st.map(x=>{const f=[[x.m,x],[x.or||x.also,x.alt]].filter(([m])=>m&&there(h,m+s)===2).map(y=>y[1]);return f.length?f:null});
   const score=keys.reduce((a,k)=>a+({right:1,faint:.25,unsure:0,missed:-.8})[k],0)/st.length-.3*extra.filter(e=>e.sure).length;
   /* lower keys explain higher ones, never the other way round: the same chord sounding an octave below means it was played there */
-  const under=[...want].filter(m=>!want.has(m-12)&&tall(h,m-12)[0]>=7&&tall(h,m-12)[1]>-32).length;return{keys,extra,got,score:score-(under>1?.2*under:0)}}
+  const under=[...want].filter(m=>!want.has(m-12)&&tall(h,m-12)[0]>=7&&tall(h,m-12)[1]>-32).length;return{keys,extra,got,score:score-(under>1?.2*under:0)-.3*deepest(h,want)}}
+ /* clear notes well below everything in the step: this is some other chord */
+ const deepest=(h,want)=>{const lo=Math.min(...want)-3;let n=0;for(let m=43;m<lo;m++){const[p,d]=tall(h,m);if(p>=12&&d>=-12)n++}return Math.min(2,n)};
+ /* the keys in a strike, without knowing what was asked: clear peaks that lower keys don't explain */
+ function notes(h){const got=[];for(let m=36;m<90;m++){const[p,d]=tall(h,m);if(p<8||d<-20)continue;if(got.some(x=>OVER.includes(m-x)&&(x<50||d-tall(h,x)[1]<3)))continue;got.push(m)}return got}
  function result(final){if(!stale&&best&&!final)return best;const H=ready();let win=null;
   for(const s of[0,-12,12]){const J=H.map(h=>steps.map((_,i)=>judge(h,i,s))),A=[Array.from({length:N+1},(_,i)=>({v:-.7*i-(s?.25:0),b:'s'}))];
    H.forEach((h,j)=>{const u=A[j],r=[{v:u[0].v-.6,b:'x'}];for(let i=1;i<=N;i++){const c=[[u[i-1].v+J[j][i-1].score,'m'],[u[i].v-.6,'x'],[r[i-1].v-.7,'s']].sort((a,b)=>b[0]-a[0])[0];r[i]={v:c[0],b:c[1]}}A.push(r)});
@@ -36,7 +40,7 @@ function listenChords(steps,o={}){
   stale=false;return best={steps:out,wrong,upto,done:upto===N&&at.every(j=>j>=0),extra:loose.map(j=>H[j].t),shift:s,onehand:out.some(q=>q.t!=null&&q.keys.length>5&&q.keys.filter(k=>k==='faint').length>2),fits:upto===N&&out.every(q=>q.fit>.45)}}
  function settle(h,end){/* the sound from just after the strike settles until a little later */
   const a=h.last+.12,b=Math.min(h.last+LONG,end??1e9),y=past.filter(x=>x.t>=a&&x.t<=b),hi=Math.max(...y.map(x=>x.f)),z=y.filter(x=>x.f>hi-14);if(!z.length)return;h.n=z.length;h.v=z[0].sp.map((_,k)=>z.reduce((q,x)=>q+x.sp[k],0)/z.length);h.top=Math.max(...h.v.slice(45,240));h.seen={};top=Math.max(top,h.top);stale=true;h.clear=0;for(let m=40;m<92;m++){const[p,d]=tall(h,m);if(p>10&&d>-25)h.clear++}}
- return{result,hits,heard:ready,get quiet(){return now-(last()?.last??now)},get started(){return ready().length>0},
+ return{result,hits,notes,heard:ready,get quiet(){return now-(last()?.last??now)},get started(){return ready().length>0},
   /* finished? Only when every chord has come; otherwise wait a good while */
   over(){const h=last();if(!h||!h.v)return false;const q=now-h.last,r=result();return r.fits&&!r.extra.length?q>1.5:r.done?q>4:q>9},
   frame(t,P,level,sp){now=t;const h=hits.at(-1);if(h&&t<h.last+.35)for(let m=24;m<104;m++)if(P[m]>(h.P[m]||0))h.P[m]=P[m];if(!sp)return;

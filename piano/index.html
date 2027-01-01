@@ -373,7 +373,11 @@ function listenChords(steps,o={}){
   const got=st.map(x=>{const f=[[x.m,x],[x.or||x.also,x.alt]].filter(([m])=>m&&there(h,m+s)===2).map(y=>y[1]);return f.length?f:null});
   const score=keys.reduce((a,k)=>a+({right:1,faint:.25,unsure:0,missed:-.8})[k],0)/st.length-.3*extra.filter(e=>e.sure).length;
   /* lower keys explain higher ones, never the other way round: the same chord sounding an octave below means it was played there */
-  const under=[...want].filter(m=>!want.has(m-12)&&tall(h,m-12)[0]>=7&&tall(h,m-12)[1]>-32).length;return{keys,extra,got,score:score-(under>1?.2*under:0)}}
+  const under=[...want].filter(m=>!want.has(m-12)&&tall(h,m-12)[0]>=7&&tall(h,m-12)[1]>-32).length;return{keys,extra,got,score:score-(under>1?.2*under:0)-.3*deepest(h,want)}}
+ /* clear notes well below everything in the step: this is some other chord */
+ const deepest=(h,want)=>{const lo=Math.min(...want)-3;let n=0;for(let m=43;m<lo;m++){const[p,d]=tall(h,m);if(p>=12&&d>=-12)n++}return Math.min(2,n)};
+ /* the keys in a strike, without knowing what was asked: clear peaks that lower keys don't explain */
+ function notes(h){const got=[];for(let m=36;m<90;m++){const[p,d]=tall(h,m);if(p<8||d<-20)continue;if(got.some(x=>OVER.includes(m-x)&&(x<50||d-tall(h,x)[1]<3)))continue;got.push(m)}return got}
  function result(final){if(!stale&&best&&!final)return best;const H=ready();let win=null;
   for(const s of[0,-12,12]){const J=H.map(h=>steps.map((_,i)=>judge(h,i,s))),A=[Array.from({length:N+1},(_,i)=>({v:-.7*i-(s?.25:0),b:'s'}))];
    H.forEach((h,j)=>{const u=A[j],r=[{v:u[0].v-.6,b:'x'}];for(let i=1;i<=N;i++){const c=[[u[i-1].v+J[j][i-1].score,'m'],[u[i].v-.6,'x'],[r[i-1].v-.7,'s']].sort((a,b)=>b[0]-a[0])[0];r[i]={v:c[0],b:c[1]}}A.push(r)});
@@ -383,7 +387,7 @@ function listenChords(steps,o={}){
   stale=false;return best={steps:out,wrong,upto,done:upto===N&&at.every(j=>j>=0),extra:loose.map(j=>H[j].t),shift:s,onehand:out.some(q=>q.t!=null&&q.keys.length>5&&q.keys.filter(k=>k==='faint').length>2),fits:upto===N&&out.every(q=>q.fit>.45)}}
  function settle(h,end){/* the sound from just after the strike settles until a little later */
   const a=h.last+.12,b=Math.min(h.last+LONG,end??1e9),y=past.filter(x=>x.t>=a&&x.t<=b),hi=Math.max(...y.map(x=>x.f)),z=y.filter(x=>x.f>hi-14);if(!z.length)return;h.n=z.length;h.v=z[0].sp.map((_,k)=>z.reduce((q,x)=>q+x.sp[k],0)/z.length);h.top=Math.max(...h.v.slice(45,240));h.seen={};top=Math.max(top,h.top);stale=true;h.clear=0;for(let m=40;m<92;m++){const[p,d]=tall(h,m);if(p>10&&d>-25)h.clear++}}
- return{result,hits,heard:ready,get quiet(){return now-(last()?.last??now)},get started(){return ready().length>0},
+ return{result,hits,notes,heard:ready,get quiet(){return now-(last()?.last??now)},get started(){return ready().length>0},
   /* finished? Only when every chord has come; otherwise wait a good while */
   over(){const h=last();if(!h||!h.v)return false;const q=now-h.last,r=result();return r.fits&&!r.extra.length?q>1.5:r.done?q>4:q>9},
   frame(t,P,level,sp){now=t;const h=hits.at(-1);if(h&&t<h.last+.35)for(let m=24;m<104;m++)if(P[m]>(h.P[m]||0))h.P[m]=P[m];if(!sp)return;
@@ -458,18 +462,18 @@ async function listen(){if(busy)return;if(ear){stopListening();return}busy=true;
    c.n=-1;c.set={rate:ear.settings.sampleRate,echo:ear.settings.echoCancellation,noise:ear.settings.noiseSuppression,gain:ear.settings.autoGainControl};wake(1);status('Play when you’re ready.',1);$('#go').textContent='I’m finished'}
   catch(e){ear=null;status(/denied|permission|NotAllowed/i.test(e.name+e.message)?'The microphone is not allowed yet. Allow it when the browser asks, or in Settings under Safari, then press Start again.':'The microphone could not start. '+(e.message||''))}busy=false}
 function stopListening(msg){const c=cur;if(ear){ear.close();ear=null;wake(0)}const b=$('#go');if(b)b.textContent='Play again';if(c&&!c.res){if(c.follow?.started)finish();else status(msg||'I didn’t hear any playing. Press Start to try again.')}}
-function finish(){const c=cur;if(!c||c.res)return;c.res=c.follow.end(!c.chords&&c.live?.done?'done':'stopped');if(ear){ear.close();ear=null;wake(0)}$('#go').textContent='Play this one again';$('#go').className='sec';keep(c);askTruth()}
+function finish(){const c=cur;if(!c||c.res)return;c.res=c.follow.end(!c.chords&&c.live?.done?'done':'stopped');if(ear){ear.close();ear=null;wake(0)}$('#go').textContent='Play this one again';$('#go').className='sec';keep(c);askTruth();draw();report(c)}
 const status=(t,on)=>{const e=$('.say');if(e){e.className='say'+(on?' live':'');e.querySelector('span:last-child').textContent=t}};
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 /* ---------- what was really played ---------- */
 function keep(c){const r=c.res,n=c.sound.reduce((a,b)=>a+b.length,0),pcm=new Int16Array(n);let o=0;for(const q of c.sound)for(const v of q)pcm[o++]=Math.max(-1,Math.min(1,v))*32767;c.sound=null;c.verdict=verdictOf(r);
   c.take={n:Math.max(0,...takes.map(t=>t.n))+1,id:c.id,skill:c.skill,key:keyName(c.key),hand:c.hand,form:c.form||'',act:c.act||{},asked:order(c),truth:null,verdict:c.verdict,rate:ac.sampleRate,settings:c.set,upto:r.upto,shift:r.shift,extra:r.extra||[],wrong:r.wrong.map(w=>[w.i,w.m,+w.p.toFixed(3),+w.t.toFixed(2),!!w.sure]),steps:r.steps.map((s,i)=>[s.t&&+s.t.toFixed(2),...s.keys.map((k,x)=>[c.steps[i].n[x].m,k,s.ps?+s.ps[x].toFixed(3):null])]),sound:pcm};takes.push(c.take);save(c.take)}
-function askTruth(){status('Got it.');$('#after').innerHTML='';$('#ask').innerHTML=`<div class="ask"><p>Did you play exactly that?</p><div class="acts"><button class="pri" data-a="yes">Yes</button><button class="sec" data-a="else">No, something else</button><button class="link" data-a="toss">Throw it away</button></div></div>`}
+function askTruth(){status('Got it.');$('#ask').innerHTML=`<div class="ask"><p>Did you play exactly what it says above?</p><div class="acts"><button class="pri" data-a="yes">Yes</button><button class="sec" data-a="else">No, something else</button><button class="link" data-a="toss">Throw it away</button></div></div>`}
 function askElse(){const c=cur,mine=c.act||{},chords=c.skill==='prog',opt=[['right','Played it with no mistakes'],['wrong','Wrong note'],['out','Left a note out'],...(chords?[['v6','Played V6'],['v65','Played V6/5']]:[]),['again','Stopped or started over']],box=(n,v,t)=>`<label class="chip"><input type="checkbox" name="${n}" value="${v}"><span>${t}</span></label>`;
   $('#ask').innerHTML=`<form class="ask"><p>What did you play? Tap all that fit.</p><div class="chips">${opt.map(([v,t])=>box('what',v,t)).join('')}</div><p>Where?</p><div class="chips">${chords?[1,2,3].map(i=>box('where',i,'Chord '+i)).join(''):''}${box('hand','L','Left hand')}${box('hand','R','Right hand')}</div><label class="tell">Anything else? <input name="note" placeholder="For example: played F instead of E" autocomplete="off"></label><div class="acts"><button class="pri" data-a="saveElse">Save</button><button class="link" data-a="toss">Throw it away</button></div></form>`}
 function told(truth){const c=cur,t=c.take;t.truth=truth;const clean=truth.what.length>0&&truth.what.every(w=>w==='right'||(w==='v6'&&c.form!=='65')||(w==='v65'&&c.form!=='6')),want=truth.what.length?clean?'right':'slip':null;t.heard=want==null?null:c.verdict==='again'?'unsure':c.verdict===want?'yes':'no';save(t);
   const left=PLAN.findIndex((_,i)=>!takes.some(t=>t.id===i)),next=typeof c.id==='number'&&left>=0?left:null;
-  $('#ask').innerHTML=`<div class="ask"><div class="acts">${next!=null?`<button class="pri big" data-a="take:${next}">Next</button>`:`<button class="pri big" data-a="home">${typeof c.id==='number'?'All done':'Back to the list'}</button>`}</div></div>`;draw();report(c);
+  $('#ask').innerHTML=`<div class="ask"><div class="acts">${next!=null?`<button class="pri big" data-a="take:${next}">Next</button>`:`<button class="pri big" data-a="home">${typeof c.id==='number'?'All done':'Back to the list'}</button>`}</div></div>`;
   status(t.heard==='yes'?'The app heard it right.':t.heard==='no'?'The app got this one wrong.':t.heard==='unsure'?'The app wasn’t sure.':'Saved.')}
 const sideOf=x=>x.h==='L'?'L':'R';
 function truthAsAsked(c){const a=c.act||{},n=a.wrong||a.out,x=n&&c.steps[n[0]].n[n[1]];return{asked:true,what:[a.wrong?'wrong':a.out?'out':a.again?'again':a.other?(c.form==='65'?'v6':'v65'):'right'],where:n?[n[0]+1]:[],hand:x?[sideOf(x)]:[],key:x?x.m:null,instead:a.wrong?x.m+a.wrong[2]:null,note:''}}
@@ -496,7 +500,9 @@ function home(){if(ear){ear.close();ear=null;wake(0)}cur=null;const done=i=>take
   <div class="share"><p class="hint">Nothing leaves this device unless you share it.</p>${N?`<button class="link" data-a="wipe">Delete all recordings</button>`:''}</div></main>`;
   const upd=()=>{const s=SKILLSET[$('#ps').value];$('#ph').disabled=!s.hands;$('#pf').parentNode.hidden=$('#ps').value!=='prog';if(!s.hands)$('#ph').value='B';[...$('#pk').options].forEach((o,i)=>o.hidden=o.disabled=!!s.majorOnly&&KEYLIST[i].q==='m');if($('#pk').selectedOptions[0].disabled)$('#pk').value=1};$('#ps').onchange=upd;upd();scrollTo(0,0)}
 function open(c){cur=c;const s=SKILLSET[c.skill];c.steps=s.make(c.key,c.hand,c.form);app.innerHTML=`<header class="bar"><button class="link" data-a="home">Back to the list</button><span>${typeof c.id==='number'?`${c.id+1} of ${PLAN.length}`:''}</span></header><main class="sheet lt"><h1>${s.n}, ${keyName(c.key)}</h1><p class="order">${order(c)}</p>${c.skill==='prog'?'':`<p class="lead">${s.how}${s.hands?` ${c.hand==='B'?'Hands together.':c.hand==='L'?'Left hand.':'Right hand.'}`:''}</p>`}<div class="say" role="status"><span class="dot"></span><span>Press Start, then play.</span></div><div class="acts"><button class="pri big" id="go" data-a="listen">Start</button></div><div id="ask"></div><div class="score2"></div><div id="after"></div></main>`;draw();scrollTo(0,0)}
-function draw(){const b=$('.score2');if(!b||!cur)return;const w=b.clientWidth;cur.w=w;b.innerHTML=cur.res?.upto&&cur.take?.truth?notation(played(cur.steps,cur.res)[0],cur.key,cur.skill,Math.max(330,w/(w>700?1.35:1.05)),played(cur.steps,cur.res)[1]):''}
+function draw(){const b=$('.score2');if(!b||!cur)return;const w=b.clientWidth;cur.w=w;if(!cur.res){b.innerHTML='';return}const[st,r]=cur.res.upto?played(cur.steps,cur.res):loose(cur);b.innerHTML=st.length?notation(st,cur.key,cur.skill,Math.max(330,w/(w>700?1.35:1.05)),r):''}
+/* nothing matched the exercise: write out whatever was heard */
+function loose(c){const S=c.follow.heard().slice(0,24).map(h=>({t:h.t,m:c.chords?c.follow.notes(h):h.keys.filter(k=>k[1]>=.8).map(k=>k[0]).slice(0,4)})).filter(h=>h.m.length),st=S.map(h=>({n:h.m.map(m=>({m,...spell(m,c.key),h:m<60?'L':'R'}))}));return[st,{upto:st.length,done:false,shift:0,wrong:[],steps:st.map(s=>({keys:s.n.map(()=>'heard')}))}]}
 addEventListener('resize',()=>{if(cur&&$('.score2')?.clientWidth!==cur.w)draw()});
 function wav(t){const n=t.sound.length,b=new DataView(new ArrayBuffer(44+n*2)),s=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));s(0,'RIFF');b.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,t.rate,true);b.setUint32(28,t.rate*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);s(36,'data');b.setUint32(40,n*2,true);new Int16Array(b.buffer,44).set(t.sound);return b.buffer}
 async function share(b){const files=takes.map(t=>new File([wav(t)],`take-${String(t.n).padStart(2,'0')}-${t.skill}.wav`,{type:'audio/wav'}));files.push(new File([JSON.stringify(takes.map(({sound,...t})=>t))],'takes.txt',{type:'text/plain'}));
@@ -509,7 +515,7 @@ const on={home,take:i=>open(plan(+i)),own:()=>open({id:'own',skill:$('#ps').valu
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.preventDefault();const[k,...a]=b.dataset.a.split(':');if(k==='take'&&ear){ear.close();ear=null}on[k](...a,b)});
 home();bring().then(()=>{if(!cur&&takes.length)home()});
 /* an old copy kept by the browser replaces itself when the page opens */
-const VERSION='a45c166951';if(location.protocol==='https:')fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{v=v.trim();if(/^[0-9a-f]{10}$/.test(v)&&v!==VERSION&&!ear&&!cur&&!location.search.includes(v))location.replace('?'+v)}).catch(()=>{});
+const VERSION='ce4edf3e4f';if(location.protocol==='https:')fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{v=v.trim();if(/^[0-9a-f]{10}$/.test(v)&&v!==VERSION&&!ear&&!cur&&!location.search.includes(v))location.replace('?'+v)}).catch(()=>{});
 </script>
 </body>
 </html>
