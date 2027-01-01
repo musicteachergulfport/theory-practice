@@ -10,5 +10,5 @@ console.log('built',Math.round(js.length/1024)+' KB');
 const listen=['glyphs.js','music.js','piano/skills.js','piano/ear.js','piano/follow.js','piano/chords.js'].map(r).join('\n')+'\nconst EARJ='+r('piano/ear.json').trim()+';\n'+r('piano/listen.js');
 for(const[dir,files]of[['piano/',['piano/exam.js','piano/judges.js','piano/app.js']],['piano/testing/',['piano/testing.js']]]){const to=new URL('../'+dir,import.meta.url);fs.mkdirSync(to,{recursive:true});let pj=[listen,...files.map(r)].join('\n');
  const PV=crypto.createHash('sha256').update(pj+r('piano/style.css')+r('piano/index.html')+r('style.css')).digest('hex').slice(0,10);pj=pj.replace('/*VERSION*/',PV);fs.writeFileSync(new URL('version.txt',to),PV+'\n');
- fs.writeFileSync(new URL('index.html',to),r('piano/index.html').replace('/*CSS*/',()=>r('fonts.css')+r('style.css')+r('piano/style.css')).replace('/*JS*/',()=>pj.replace(/<\/script/g,'<\\/script')));
+ fs.writeFileSync(new URL('index.html',to),r('piano/index.html').replaceAll('/*UP*/',dir==='piano/'?'':'../').replace('/*CSS*/',()=>r('fonts.css')+r('style.css')+r('piano/style.css')).replace('/*JS*/',()=>pj.replace(/<\/script/g,'<\\/script')));
  console.log('built',dir,Math.round(pj.length/1024)+' KB')}
