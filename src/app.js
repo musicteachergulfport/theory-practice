@@ -1,7 +1,7 @@
 /* ---------- Saved on this device only ---------- */
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('g6t.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('g6t.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('g6t.'+k)}catch{}}};
 const $=(s,e=document)=>e.querySelector(s),app=$('#app'),pad=$('#pad');
-let T=null,at=0,act=null,tool='note',drillState=null,lastResult=null;
+let T=null,at=0,act=null,tool='w',drillState=null,lastResult=null;
 const on={};                                       // click actions by name
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const[a,...x]=b.dataset.a.split(':');on[a]?.(...x,b)});
 const btn=(a,label,c='')=>`<button type="button" class="${c}" data-a="${a}">${label}</button>`;
@@ -34,7 +34,7 @@ const resp=id=>(drillState?drillState.resp:T.resp)[id];
 const setResp=(id,v)=>{const R=drillState?drillState.resp:T.resp;if(v===undefined)delete R[id];else R[id]=v;save()};
 const curItems=()=>drillState?drillState.sec.items:T.secs[at].items;
 const findIt=id=>curItems().find(i=>i.id===id);
-function answered(it){const v=resp(it.id);if(v===undefined)return 0;if(it.slots)return it.slots.every((p,i)=>v[i]&&p.every(q=>PART[q].optional||v[i][q]!==undefined));if(it.w==='match')return it.right.every((_,i)=>v[i]!=null);if(it.w==='find')return it.p.terms.every((_,i)=>v[i]!=null);if(it.w==='bars')return v.length>0;if(it.w==='staff'){if(it.mode==='key')return !!(v.none||v.key?.length);if(it.mode==='interval')return !!(v.notes?.[0]?.[0]&&v.stem);return gotNotes(v).length>=(it.mode==='triad'?3:5)}return 1}
+function answered(it){const v=resp(it.id);if(v===undefined)return 0;if(it.slots)return it.slots.every((p,i)=>v[i]&&p.every(q=>PART[q].optional||v[i][q]!==undefined));if(it.w==='match')return it.right.every((_,i)=>v[i]!=null);if(it.w==='find')return it.p.terms.every((_,i)=>v[i]!=null);if(it.w==='bars')return v.length>0;if(it.w==='staff'){if(it.mode==='key')return !!(v.none||v.key?.length);if(it.mode==='interval'||it.mode==='note')return !!(v.notes?.[0]?.[0]&&(v.stem||v.notes[0][0].k==='w'));return gotNotes(v).length>=(it.mode==='triad'?3:5)}return 1}
 function section(){const s=T.secs[at];pad.hidden=true;act=null;const last=at===T.secs.length-1;
   const undone=i=>!T.secs[i].items.every(answered);
   view(`<header class="bar">${btn('home','Save and exit','link')}<span>Form ${T.form}</span></header>
@@ -60,7 +60,7 @@ function itemHtml(it){const v=resp(it.id),R=`id="i-${it.id}"`;
  if(it.w==='match')return`<div class="item mt" ${R}>${it.right.map((x,i)=>{const a=act&&act.id===it.id&&act.i===i,y=v&&v[i]!=null?it.left[v[i]].t:'';return`<div><button type="button" class="slot wide ${a?'act':''}" data-a="slot:${it.id}:${i}" aria-label="Term for: ${esc(x.say)}${y?', '+y:', empty'}">${y}</button><span>${esc(x.say)}</span></div>`}).join('')}</div>`;
  if(it.w==='find'){const sel=act&&act.id===it.id?act.i:null;return`<div class="item fnd" ${R}>${lab(it)}<p class="fcap">${it.p.cap}</p><div class="opts terms" role="group">${it.p.terms.map((t,i)=>`<button type="button" class="opt ${sel===i?'sel':''} ${v&&v[i]!=null?'has':''}" aria-pressed="${sel===i}" data-a="term:${it.id}:${i}"><b>${String.fromCharCode(65+i)}</b> ${t}</button>`).join('')}</div><div class="scroll" data-find="${it.id}">${it.draw((v||[]).map((k,i)=>k!=null?[k,String.fromCharCode(65+i)]:null).filter(Boolean))}</div><p class="hint">${sel===null?'Choose a term first.':`Now tap an example of “${it.p.terms[sel]}” in the music.`}</p></div>`}
  if(it.w==='staff')return staffHtml(it)}
-function redraw(id){const it=findIt(id),el=$('#i-'+id),sc=el.querySelector('.scroll')?.scrollLeft,f=document.activeElement?.dataset?.a;el.outerHTML=itemHtml(it);const n=$('#i-'+id);if(sc)n.querySelector('.scroll').scrollLeft=sc;if(f)n.querySelector(`[data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true});bindStaff(n)}
+function redraw(id){const it=findIt(id),el=$('#i-'+id),sc=el.querySelector('.scroll')?.scrollLeft,ae=document.activeElement?.dataset||{},f=ae.a,tf=ae.tray;el.outerHTML=itemHtml(it);const n=$('#i-'+id);if(sc)n.querySelector('.scroll').scrollLeft=sc;if(f)n.querySelector(`[data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true});if(tf)n.querySelector(`[data-tray="${CSS.escape(tf)}"]`)?.focus({preventScroll:true});bindStaff(n)}
 on.pick=(id,i)=>{setResp(id,+i);redraw(id)};
 on.bar=(id,i)=>{const g=new Set(resp(id)||[]);i=+i;g.has(i)?g.delete(i):g.add(i);setResp(id,g.size?[...g].sort((a,b)=>a-b):undefined);redraw(id)};
 on.term=(id,i)=>{const old=act;act={id,i:+i};if(old&&old.id!==id)redraw(old.id);redraw(id)};
@@ -83,44 +83,86 @@ on.key=(p,o)=>{const it=findIt(act.id),v=[...(resp(it.id)||[])];
 document.addEventListener('keydown',e=>{if(!act||pad.hidden||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){on.padclose();return}const it=findIt(act.id);if(!it.slots)return;const ps=it.slots[act.i],k=e.key;
   if(k==='Backspace'){on.clear();e.preventDefault()}else if(ps.includes('letter')&&/^[a-gA-G]$/.test(k)&&!e.shiftKey)on.key('letter',k.toUpperCase());else if(ps.includes('acc')&&k==='#')on.key('acc','#');else if(ps.includes('acc')&&k==='-')on.key('acc','b');else if(ps.includes('size')&&/^[2-8]$/.test(k))on.key('size',k);else if(ps.includes('num')&&/^[1-8]$/.test(k))on.key('num',k)});
 
-/* ---------- Writing on the staff ---------- */
-const SX={key:96,cols:232,triad:96,interval:120};
-function geo(it){const kz=it.mode==='key'||it.allowKey?84:0,cols=it.mode==='scale'?5:it.mode==='key'?0:1,cw=it.mode==='scale'?44:80,x0=42+kz+(it.mode==='interval'?34:8);return{kz,cols,cw,x0,w:x0+cols*cw+14}}
-function staffDraw(it,ghost){const v=resp(it.id)||{},G=geo(it),c=it.clef,top=46,h=134;let s='';
-  if(G.kz)s+=`<rect class="kz ${tool==='key#'||tool==='keyb'||it.mode==='key'?'on':''}" x="40" y="${top-30}" width="${G.kz-2}" height="100"/>`;s+=staffLines(0,G.w,top)+clefG(c,4,top)+ln(G.w-.7,top,G.w-.7,top+40,1.3);if(G.kz)s+=`<g class="mine">${(v.key||[]).map((k,i)=>gl(AG[k.a],44+i*11,yOf(k.d,c,top))).join('')}</g>`;
+/* ---------- Writing on the staff: drag notes and signs in, or tap one and then tap the staff ---------- */
+const STEMMED=it=>it.mode==='interval'||it.mode==='note',SIGN=k=>'#bn'.includes(k),SH=134,STOP=46;
+const TRAY=it=>it.mode==='key'?['#','b']:['w','h','q','#','b','n'];
+const TNM={w:'Whole note',h:'Half note',q:'Quarter note','#':'Sharp',b:'Flat',n:'Natural'};
+const armed=it=>TRAY(it).includes(tool)?tool:TRAY(it)[0];
+function geo(it){const kz=it.mode==='key'||it.allowKey?84:0,cols=it.mode==='scale'?5:it.mode==='key'?0:1,cw=it.mode==='scale'?44:80,x0=42+kz+(it.mode==='interval'?34:8);return{kz,cols,cw,x0,off:it.mode==='triad'?30:16,w:x0+cols*cw+14}}
+const colX=(it,G,c)=>G.x0+c*G.cw+G.off,keyX=i=>44+i*11;
+function staffDraw(it){const v=resp(it.id)||{},G=geo(it),c=it.clef,top=STOP;let s='';
+  if(G.kz)s+=`<rect class="kz ${SIGN(armed(it))?'on':''}" x="40" y="${top-30}" width="${G.kz-2}" height="100"/>`;
+  s+=staffLines(0,G.w,top)+clefG(c,4,top)+ln(G.w-.7,top,G.w-.7,top+40,1.3);
+  if(G.kz)s+=`<g class="mine">${(v.key||[]).map((k,i)=>gl(AG[k.a],keyX(i),yOf(k.d,c,top))).join('')}</g>`;
   if(it.mode==='interval')s+=noteG(it.given,c,50,top,{head:'q',stem:stemDir(it.given.d,c)});
-  const sel=v.sel;(v.notes||[]).forEach((col,ci)=>{if(!col||!col.length)return;const x=G.x0+ci*G.cw+(it.mode==='triad'?30:16);s+=`<g class="mine">${it.mode==='interval'?noteG(col[0],c,x,top,{head:'q',stem:v.stem}):chordG(col,c,x,top)}</g>`;
-    if(sel&&sel[0]===ci&&col[sel[1]])s+=`<circle class="seln" cx="${x+(it.mode==='interval'?6:8)}" cy="${yOf(col[sel[1]].d,c,top)}" r="13"/>`});
-  if(ghost)s+=`<g class="ghost">${ghost.acc?gl(AG[ghost.acc],ghost.x,yOf(ghost.d,c,top)):noteG({d:ghost.d,a:''},c,ghost.x,top,{head:it.mode==='interval'?'q':'w'})}</g>`;
-  return`<svg class="mu edit" style="max-width:${Math.min(440,G.w*1.75)}px" data-staff="${it.id}" viewBox="0 0 ${G.w} ${h}" fill="currentColor" role="img" aria-label="Staff for ${it.prompt}, ${c} clef">${s}</svg>`}
-function staffHtml(it){const v=resp(it.id)||{},t=(k,l,x='')=>`<button type="button" class="opt ${x}" data-a="st:${it.id}:${k}">${l}</button>`,ac=k=>`<svg viewBox="-4 -18 18 36" aria-hidden="true">${gl(AG[k],0,0)}</svg>`;const has=v.sel&&v.notes?.[v.sel[0]]?.[v.sel[1]],cur=has?.a||'';let tools='';
-  const tog=(k,on)=>on?'sel':'';
-  if(it.mode==='key')tools=`<span class="grp"><span>Add</span>${t('tool-key#',ac('#'),tog(0,tool==='key#')+' ac')}${t('tool-keyb',ac('b'),tog(0,tool==='keyb')+' ac')}</span>${t('none','None',v.none?'sel':'')}`;
-  else if(it.mode==='interval')tools=`<span class="grp"><span>Stem</span>${t('stem-up','Up',tog(0,v.stem==='up'))}${t('stem-down','Down',tog(0,v.stem==='down'))}</span>`;
-  else tools=(it.allowKey?`<span class="grp"><span>Key signature</span>${t('tool-key#',ac('#'),tog(0,tool==='key#')+' ac')}${t('tool-keyb',ac('b'),tog(0,tool==='keyb')+' ac')}</span>`:'')+`<span class="grp"><span>Notes</span>${t('tool-note',`<svg viewBox="-3 -9 23 18" aria-hidden="true">${gl('whole',0,0)}</svg>`,tog(0,!/^key/.test(tool))+' ac')}</span><span class="grp"><span>Beside the note</span>${['#','b'].map(k=>`<button type="button" class="opt ac ${cur===k?'sel':''}" ${has?'':'disabled'} data-a="st:${it.id}:acc-${k}" aria-label="${AG[k]}">${ac(k)}</button>`).join('')}</span>`;
-  const mv=`<span class="grp"><span>Move</span><button type="button" class="opt" ${has?'':'disabled'} data-a="st:${it.id}:mv-1" aria-label="Move note up">▲</button><button type="button" class="opt" ${has?'':'disabled'} data-a="st:${it.id}:mv--1" aria-label="Move note down">▼</button></span>`;
-  return`<div class="item stf" id="i-${it.id}">${lab(it)}<p class="prompt">${it.prompt}</p>${staffDraw(it)}<div class="tools">${tools}${it.mode==='key'?'':mv}${t('undo','Undo')}${t('clear','Clear')}</div></div>`}
-function bindStaff(root=app){root.querySelectorAll('[data-staff]').forEach(el=>{const it=findIt(el.dataset.staff),G=geo(it),b=BOT[it.clef];let g=null;
-   if(it.mode==='key'&&!/^key/.test(tool)){tool='key#'}if(!it.allowKey&&it.mode!=='key'&&/^key/.test(tool))tool='note';
-   const pos=e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*G.w,y=(e.clientY-r.top)/r.height*134,d=Math.max(b-5,Math.min(b+13,b+8-Math.round((y-46)/5)));
-     if(/^key/.test(tool)){const n=(resp(it.id)?.key||[]).length;return n<7?{acc:tool.slice(3),x:44+n*11,d}:null}
-     const c=it.mode==='scale'?Math.max(0,Math.min(4,Math.floor((x-G.x0)/G.cw))):0;return{c,x:G.x0+c*G.cw+(it.mode==='triad'?30:16),d}};
-   const paint=()=>{el.querySelector('.ghost')?.remove();if(g){const t=document.createElement('div');t.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg"><g class="ghost">${g.acc?gl(AG[g.acc],g.x,yOf(g.d,it.clef,46)):noteG({d:g.d,a:''},it.clef,g.x,46,{head:it.mode==='interval'?'q':'w'})}</g></svg>`;el.append(t.firstChild.firstChild)}};
-   el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);g=pos(e);el.down=1;paint()};
-   el.onpointermove=e=>{if(!el.down&&e.pointerType!=='mouse')return;g=pos(e);paint()};
-   el.onpointerleave=()=>{if(!el.down){g=null;paint()}};el.onpointercancel=()=>{el.down=0;g=null;paint()};
-   el.onpointerup=()=>{el.down=0;if(!g)return;push(it);const v={...(resp(it.id)||{})};
-     if(g.acc){v.key=[...(v.key||[]),{d:g.d,a:g.acc}];delete v.none}
-     else{const N=(v.notes||[]).map(c=>c?[...c]:c),c=g.c,col=N[c]||[];const ex=col.findIndex(n=>n.d===g.d);
-       if(ex>=0){if(v.sel&&v.sel[0]===c&&v.sel[1]===ex){col.splice(ex,1);v.sel=null}else v.sel=[c,ex];N[c]=col}
-       else if(it.mode==='triad'){if(col.length>=3){HIST[it.id].pop();return}col.push({d:g.d,a:''});N[c]=col;v.sel=[c,col.length-1]}else{N[c]=[{d:g.d,a:''}];v.sel=[c,0]}v.notes=N}
-     setResp(it.id,v);redraw(it.id)}})}
+  const sel=v.sel;(v.notes||[]).forEach((col,ci)=>{if(!col||!col.length)return;const x=colX(it,G,ci);s+=`<g class="mine">${STEMMED(it)?mineNote(col[0],c,x,top,v.stem):mineChord(col,c,x,top)}</g>`;
+    if(sel&&sel[0]===ci&&col[sel[1]])s+=`<circle class="seln" cx="${x+(col[sel[1]].k==='w'?8:6)}" cy="${yOf(col[sel[1]].d,c,top)}" r="13"/>`});
+  return`<svg class="mu edit" style="max-width:${Math.min(440,G.w*1.75)}px" data-staff="${it.id}" viewBox="0 0 ${G.w} ${SH}" fill="currentColor" role="img" aria-label="Staff for ${it.prompt}, ${c} clef">${s}</svg>`}
+const trayPic=k=>SIGN(k)?`<svg viewBox="-5 -20 20 40" aria-hidden="true">${gl(AG[k],0,0)}</svg>`:`<svg viewBox="-3 -38 24 46" aria-hidden="true">${noteG({d:BOT.treble,a:''},'treble',0,-40,{head:k,stem:k==='w'?undefined:'up'})}</svg>`;
+function staffHtml(it){const v=resp(it.id)||{},t=(k,l,x='',dis='',al='')=>`<button type="button" class="opt ${x}" ${dis?'disabled':''} ${al?`aria-label="${al}"`:''} data-a="st:${it.id}:${k}">${l}</button>`;const has=v.sel&&v.notes?.[v.sel[0]]?.[v.sel[1]],arm=armed(it);
+  const tray=`<div class="tray" role="group" aria-label="Drag onto the staff">${TRAY(it).map(k=>`<button type="button" class="piecebtn ${arm===k?'sel':''} ${SIGN(k)?'sg':''}" data-tray="${it.id}:${k}" aria-pressed="${arm===k}" aria-label="${TNM[k]}">${trayPic(k)}</button>`).join('')}</div>`;
+  const stem=STEMMED(it)?`<span class="grp">${t('stem-up','Stem up',v.stem==='up'?'sel':'',!has||has.k==='w')}${t('stem-down','Stem down',v.stem==='down'?'sel':'',!has||has.k==='w')}</span>`:'';
+  const mv=it.mode==='key'?t('none','No sharps or flats',v.none?'sel':''):`<span class="grp">${t('mv-1','▲','',!has,'Move note up')}${t('mv--1','▼','',!has,'Move note down')}${t('rm','Remove','',!has)}</span>`;
+  return`<div class="item stf" id="i-${it.id}">${lab(it)}<p class="prompt">${it.prompt}</p>${tray}${staffDraw(it)}<div class="tools">${stem}${mv}${t('undo','Undo')}${t('clear','Clear')}</div></div>`}
+
+/* Where a piece would land: {key:i,d} in the key signature, {c,i} a sign beside an existing note, or {c,d} a note */
+function landing(it,el,k,cx,cy,moving){const r=el.getBoundingClientRect(),G=geo(it),b=BOT[it.clef],x=(cx-r.left)/r.width*G.w,y=(cy-r.top)/r.height*SH,v=resp(it.id)||{};
+  if(x<-10||x>G.w+10||y<-14||y>SH+14)return null;const d=Math.max(b-5,Math.min(b+13,b+8-Math.round((y-STOP)/5)));
+  if(SIGN(k)&&G.kz&&x<40+G.kz){const n=moving?.key??(v.key||[]).length;return n<7?{key:n,d}:null}
+  if(!G.cols)return null;
+  if(SIGN(k)){let best=null,bd=46;(v.notes||[]).forEach((col,c)=>col&&col.forEach((n,i)=>{const dx=Math.abs(x-colX(it,G,c)+6),dy=Math.abs(n.d-d)*5,q=dx*.8+dy;if(q<bd&&dy<=16){bd=q;best={c,i,d:n.d}}}));return best}
+  return{c:it.mode==='scale'?Math.max(0,Math.min(4,Math.floor((x-G.x0)/G.cw))):0,d}}
+function ghost(it,el,k,L){el.querySelector('.ghost')?.remove();if(!L)return;const G=geo(it),y=yOf(L.d,it.clef,STOP);
+  const h=L.key!=null?gl(AG[k],keyX(L.key),y):SIGN(k)?gl(AG[k],colX(it,G,L.c)-13,y):mineNote({d:L.d,a:'',k},it.clef,colX(it,G,L.c),STOP,STEMMED(it)?'up':undefined);
+  const t=document.createElement('div');t.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg"><g class="ghost">${h}</g></svg>`;el.append(t.firstChild.firstChild)}
+const copyNotes=v=>(v.notes||[]).map(c=>c?c.map(n=>({...n})):c);
+function place(it,k,L){push(it);const v={...(resp(it.id)||{})};delete v.none;
+  if(L.key!=null){v.key=[...(v.key||[])];v.key[L.key]={d:L.d,a:k}}
+  else{const N=copyNotes(v);if(SIGN(k)){N[L.c][L.i].a=k;v.sel=[L.c,L.i]}
+    else{const col=N[L.c]||[],at=col.findIndex(n=>n.d===L.d);
+      if(at>=0){col[at].k=k;v.sel=[L.c,at]}
+      else if(it.mode==='triad'){if(col.length>=3){HIST[it.id].pop();say('A triad has three notes. Remove one first.');return}col.push({d:L.d,a:'',k});v.sel=[L.c,col.length-1]}
+      else{col.splice(0,9,{d:L.d,a:'',k});v.sel=[L.c,0]}
+      N[L.c]=col;if(STEMMED(it)&&k!=='w')v.stem??='up'}v.notes=N}
+  setResp(it.id,v);redraw(it.id)}
+function say(m){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');document.body.append(e)}e.textContent=m;e.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>e.hidden=true,2600)}
+const hintFor=(it,k)=>SIGN(k)&&it.mode!=='key'?'Place the note first, then drop the sign beside it.':'Drop it on the staff.';
+/* one drag at a time: from the tray, or a note already on the staff */
+function dragFrom(e,it,k,from){const el=()=>$(`[data-staff="${it.id}"]`),sx=e.clientX,sy=e.clientY,touch=e.pointerType!=='mouse';let moved=false,L=null,fl=null;const id=e.pointerId;
+  const move=q=>{if(q.pointerId!==id)return;if(!moved&&Math.hypot(q.clientX-sx,q.clientY-sy)<7)return;
+      if(!moved){moved=true;document.body.classList.add('dragging');fl=document.createElement('div');fl.className='fly';fl.innerHTML=trayPic(k);document.body.append(fl)}
+      const y=q.clientY-(touch?44:0);fl.style.transform=`translate(${q.clientX}px,${y}px)`;L=landing(it,el(),k,q.clientX,y,from);fl.classList.toggle('over',!!L);ghost(it,el(),k,L)},
+    end=q=>{if(q.pointerId!==id)return;removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);document.body.classList.remove('dragging');fl?.remove();el()?.querySelector('.ghost')?.remove();
+      if(q.type==='pointercancel')return;if(moved)from?moveTo(it,from,L):L?place(it,k,L):say(hintFor(it,k));else if(from)pickUp(it,from);else{tool=k;redraw(it.id)}};
+  addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end)}
+function pickUp(it,f){if(f.key!=null)return;const v={...(resp(it.id)||{})};if(SIGN(armed(it))){place(it,armed(it),{c:f.c,i:f.i});return}v.sel=[f.c,f.i];setResp(it.id,v);redraw(it.id)}
+function moveTo(it,f,L){push(it);const v={...resp(it.id)};
+  if(f.key!=null){v.key=[...v.key];if(L&&L.key!=null)v.key[f.key]={...v.key[f.key],d:L.d};else v.key.splice(f.key,1)}
+  else{const N=copyNotes(v),[n]=N[f.c].splice(f.i,1);v.sel=null;if(L){const col=N[L.c]||[];if(it.mode!=='triad')col.length=0;if(!col.some(x=>x.d===L.d))col.push({...n,d:L.d});N[L.c]=col;v.sel=[L.c,col.length-1]}v.notes=N}
+  setResp(it.id,v);redraw(it.id)}
+document.addEventListener('pointerdown',e=>{if(e.button)return;const b=e.target.closest('[data-tray]');if(b){const[id,k]=b.dataset.tray.split(':');e.preventDefault();b.focus({preventScroll:true});dragFrom(e,findIt(id),k)}});
+/* keyboard: Enter on a tray piece adds it to the next place, then the arrows move it */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tray]');if(!b||e.detail)return;const[id,k]=b.dataset.tray.split(':'),it=findIt(id),v=resp(id)||{},m=MID[it.clef];
+  if(SIGN(k)&&it.mode!=='key'){if(v.sel)place(it,k,{c:v.sel[0],i:v.sel[1]});else say(hintFor(it,k));return}
+  if(SIGN(k)){const n=(v.key||[]).length;if(n<7)place(it,k,{key:n,d:(k==='#'?SHARPS:FLATS)[0]-(it.clef==='bass'?14:0)});return}
+  let c=0;if(it.mode==='scale'){c=[0,1,2,3,4].find(i=>!v.notes?.[i]?.length);if(c===undefined)return}
+  let d=m;if(it.mode==='triad')while((v.notes?.[0]||[]).some(n=>n.d===d))d+=2;place(it,k,{c,d})});
+function bindStaff(root=app){root.querySelectorAll('[data-staff]').forEach(el=>{const it=findIt(el.dataset.staff),G=geo(it);
+   const at=e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*G.w,y=(e.clientY-r.top)/r.height*SH,v=resp(it.id)||{};let hit=null,bd=15;
+     (v.key||[]).forEach((n,i)=>{const q=Math.hypot(x-keyX(i)-5,(y-yOf(n.d,it.clef,STOP))*.8);if(q<bd&&q<8){bd=q;hit={key:i,a:n.a}}});
+     (v.notes||[]).forEach((c,ci)=>c&&c.forEach((n,i)=>{const q=Math.hypot(x-colX(it,G,ci)-7,(y-yOf(n.d,it.clef,STOP))*2.4);if(q<bd){bd=q;hit={c:ci,i,a:n.k||'w'}}}));return hit};
+   let down=null;const k=()=>armed(it),show=e=>ghost(it,el,k(),landing(it,el,k(),e.clientX,e.clientY));
+   el.onpointerdown=e=>{if(e.button)return;e.preventDefault();const h=at(e);if(h){dragFrom(e,it,h.a,h);return}down=e.pointerId;el.setPointerCapture(down);show(e)};
+   el.onpointermove=e=>{if(document.body.classList.contains('dragging'))return;if(down===null&&(e.pointerType!=='mouse'||at(e))){ghost(it,el,k(),null);return}show(e)};
+   el.onpointerleave=()=>{if(down===null&&!document.body.classList.contains('dragging'))ghost(it,el,k(),null)};
+   el.onpointercancel=()=>{down=null;ghost(it,el,k(),null)};
+   el.onpointerup=e=>{if(down===null)return;down=null;const L=landing(it,el,k(),e.clientX,e.clientY);if(L)place(it,k(),L);else{ghost(it,el,k(),null);say(hintFor(it,k()))}}})}
 const HIST={};const push=it=>(HIST[it.id]??=[]).push(JSON.stringify(resp(it.id)??null));
-on.st=(id,k)=>{const it=findIt(id),v={...(resp(id)||{})};if(k.startsWith('tool-')){tool=k.slice(5);redraw(id);return}
+on.st=(id,k)=>{const it=findIt(id),v={...(resp(id)||{})};
   if(k==='undo'){const h=HIST[id]?.pop();if(h)setResp(id,JSON.parse(h)??undefined);redraw(id);return}push(it);
   if(k==='clear'){setResp(id,undefined);redraw(id);return}if(k==='none'){setResp(id,v.none?undefined:{none:1,key:[]});redraw(id);return}
   if(k.startsWith('stem-'))v.stem=k.slice(5);
-  else if(v.sel){const N=v.notes.map(c=>c?c.map(n=>({...n})):c),n=N[v.sel[0]][v.sel[1]];if(k.startsWith('acc-')){const a=k.slice(4);n.a=n.a===a?'':a}else{const d=n.d+ +k.slice(3),b=BOT[it.clef];if(d>=b-5&&d<=b+13&&!N[v.sel[0]].some(x=>x.d===d))n.d=d}v.notes=N}
+  else if(v.sel){const N=copyNotes(v),[c,i]=v.sel,n=N[c]?.[i];if(!n)return;if(k==='rm'){N[c].splice(i,1);v.sel=null}else{const d=n.d+ +k.slice(3),b=BOT[it.clef];if(d>=b-5&&d<=b+13&&!N[c].some(x=>x.d===d))n.d=d}v.notes=N}
   setResp(id,v);redraw(id)};
 document.addEventListener('click',e=>{const sc=e.target.closest('[data-find]');if(!sc)return;const id=sc.dataset.find,it=findIt(id);if(!it||!act||act.id!==id)return;const sv=sc.querySelector('svg'),r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*it.p.w,y=(e.clientY-r.top)/r.height*it.p.h;let best=-1,bd=26;
   it.p.obj.forEach((o,i)=>{const dx=Math.max(o.x-x,0,x-o.x-o.w),dy=Math.max(o.y-y,0,y-o.y-o.h),d=Math.hypot(dx,dy)+Math.sqrt(o.w*o.h)/40;if(d<bd){bd=d;best=i}});if(best<0)return;const v=[...(resp(id)||[])];v[act.i]=best;setResp(id,v);

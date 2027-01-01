@@ -7,7 +7,7 @@ function pSection(s,key){const A=(it,i=0)=>key?it.ansT[i]:'';let b='';const k=s.
  else if(k==='names'||k==='triName')b=pRow(s.items,key,it=>P_(A(it)));
  else if(k==='intervals')b=pRow(s.items,key,it=>P_(A(it)));
  else if(k==='keyId')b=pRow(s.items,key,it=>P_(A(it),'s')+' '+it.suf);
- else if(['keyWrite','triWrite','scaleWrite','drawInt'].includes(k))b=`<div class="pg g2 ${k}">${s.items.map(it=>`<div><div class="lab">${it.prompt}</div>${key?it.key():it.blank()}</div>`).join('')}</div>`;
+ else if(['noteWrite','keyWrite','triWrite','scaleWrite','drawInt'].includes(k))b=`<div class="pg g2 ${k}">${s.items.map(it=>`<div><div class="lab">${it.prompt}</div>${key?it.key():it.blank()}</div>`).join('')}</div>`;
  else if(k==='triId'||k==='scaleId')b=s.items.map(it=>`<div class="pid"><div class="lab">${it.prompt}</div><div class="po ${k}">${it.opts.map((o,i)=>`<span class="${key&&i===it.ans?'circ':''}">${o}</span>`).join('')}</div></div>`).join('');
  else if(k==='triSpell'||k==='scaleName')b=`<div class="pg g${k==='triSpell'?2:1}">${s.items.map(it=>`<div class="sp">${it.prompt}: ${it.slots.map((_,i)=>P_(A(it,i),'m')).join(' ')}</div>`).join('')}</div>`;
  else if(k==='bars')b=s.items.map(it=>key?it.keyT():`<span class="rhy wide">${tsSvg(it.ts)}${it.toks.map(t=>tok(t,{pad:10})).join('')}${barSvg(1)}</span>`).join('');

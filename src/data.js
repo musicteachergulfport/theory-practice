@@ -67,7 +67,7 @@ const FACTS=[
 /* Skills shown on the home staff */
 const SKILLS=[
  ['hl','Higher or lower','ear'],['earTri','Triads by ear','ear'],['earInt','Intervals by ear','ear'],['earScale','Scales by ear','ear'],['earRhythm','Same or different rhythm','ear'],['earDir','Melody direction','ear'],
- ['names','Note names','theory'],['intervals','Name intervals','theory'],['drawInt','Draw intervals','theory'],['symbols','Draw symbols','theory'],['find','Find it in the music','theory'],
+ ['names','Note names','theory'],['noteWrite','Draw notes','theory'],['intervals','Name intervals','theory'],['drawInt','Draw intervals','theory'],['symbols','Draw symbols','theory'],['find','Find it in the music','theory'],
  ['keyMajor','Major key signatures','theory'],['keyMinor','Minor key signatures','theory'],['keyWrite','Write key signatures','theory'],
  ['triId','Identify triads','theory'],['triName','Name triads','theory'],['triSpell','Spell triads','theory'],['triWrite','Write triads','theory'],
  ['scaleId','Identify scales','theory'],['scaleName','Name scales','theory'],['scaleWrite','Write scales','theory'],

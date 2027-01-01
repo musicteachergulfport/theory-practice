@@ -61,13 +61,20 @@ GEN.earDir=(r,n)=>({title:'Melody direction',instr:'Listen to the melody. Is it 
    items:Array.from({length:n},()=>{const up=r.chance(.5);let d=up?28+r.int(4):36+r.int(4);const m=[{d,a:''}];for(let i=0;i<5;i++){d+=(up?1:-1)*r.pick([1,1,2]);m.push({d,a:''})}
     return{w:'choice',opts:['Ascending','Descending'],play:{seq:m.map(x=>[x]),g:.5},script:m.map(pname).join(' '),ans:up?0:1,grade(v){return[atom('earDir','E5d','Ascending or descending?',v===this.ans,this.opts[v],this.opts[this.ans],`The melody was ${m.map(nname).join(' ')}. It started ${up?'low and climbed':'high and came down'}. Ascending goes up, like climbing stairs. Descending goes down.`,{play:this.play})]}}})});
 
+/* The kind of note a student dragged in: w, h or q. kindWrong gives the sentence to show, or ''. */
+const KN={w:'whole',h:'half',q:'quarter'};
+const kindWrong=(ns,want)=>{const b=ns.find(n=>n.k&&n.k!==want);return b?`Use ${KN[want]} notes here. You used ${ns.every(n=>n.k===b.k)?'':'some '}${KN[b.k]} notes. `:''};
+const kindText=(ns,want)=>kindWrong(ns,want)?` (${[...new Set(ns.map(n=>KN[n.k||want]))].join(' and ')} notes)`:'';
+const mineNote=(n,clef,x,top,stem)=>noteG(n,clef,x,top,{head:n.k||'w',stem:n.k&&n.k!=='w'?stem||stemDir(n.d,clef):undefined});
+const mineChord=(g,clef,x,top)=>g.some(n=>n.k&&n.k!=='w')?g.map(n=>mineNote(n,clef,x,top)).join(''):chordG(g,clef,x,top);
+
 /* ---------- Notes and intervals ---------- */
 const PLACE={treble:'Treble lines are E G B D F and the spaces spell F A C E.',bass:'Bass lines are G B D F A and the spaces are A C E G.'};
-GEN.names=(r,n)=>{const plan=n>=6?[['treble',0],['treble',1],['treble',0],['bass',0],['bass',1],['bass',0]]:Array.from({length:n},()=>[r.pick(['treble','bass']),r.chance(.35)?1:0]);
-  const signs=r.shuffle(['#','b','n','','','#']);const used=new Set;
+GEN.names=(r,n)=>{const plan=n>=4?[['treble',0],['treble',1],['bass',0],['bass',1]]:Array.from({length:n},()=>[r.pick(['treble','bass']),r.chance(.35)?1:0]);
+  const signs=r.shuffle(['#','b','n','']);const used=new Set;
   const items=plan.map(([clef,out],i)=>{let x;do{const b=BOT[clef];let d;
      if(!out)d=b-1+r.int(11);else d=clef==='treble'?r.pick([26,27,28,27,40,41,42]):r.pick([28,29,30,29,14,15,16]);
-     x={d,a:signs[i%6]};if(['E♯','B♯','F♭','C♭'].includes(nname(x)))x.a=''}while(used.has(clef+x.d));used.add(clef+x.d);return{clef,x}})
+     x={d,a:signs[i%4]};if(['E♯','B♯','F♭','C♭'].includes(nname(x)))x.a=''}while(used.has(clef+x.d));used.add(clef+x.d);return{clef,x}})
   return{title:'Note names',instr:'Write the <b>letter name</b> of each note. Include any sharp, flat or natural. <b>Look at the clef signs.</b>',pinstr:'Write the <b>letter name</b> of each note on the blank below. (<i>Ex.</i> G, C♯, D♭) <b>Look at the clef signs.</b>',
    items:items.map(({clef,x})=>({w:'slots',slots:[['letter','acc']],cell:o=>noteCell(x,clef,o),clef,ansT:[x.a==='n'?letter(x.d):nname(x)],ans:[noteAns(x)],
     grade(v){const s=v&&v[0],ok=eqNote(s,x),oc=clef==='treble'?'bass':'treble',ot=letter(x.d-BOT[clef]+BOT[oc]);let why;
@@ -84,16 +91,26 @@ GEN.intervals=(r,n)=>{const sizes=r.shuffle([2,3,4,5,6,7,8]).slice(0,n),h=r.shuf
      grade(v){const s=v&&v[0]||{},f={fig:this.cell({end:1})};const T=x=>x==='M'?'Melodic':x==='H'?'Harmonic':'';
       return[atom('intervals','T1e','Melodic or harmonic?',s.type===(harm?'H':'M'),T(s.type),harm?'Harmonic':'Melodic',harm?'The two notes are stacked, so they sound together. That is harmonic, like harmony.':'The notes come one after the other, like a melody. That is melodic.',f),
        atom('intervals','T1e','What size is the interval?',s.size===z,ORD[s.size]||'',ORD[z],`Count every line and space, and count the first note as 1: ${countUp(a.d,bb.d)}.`+(s.size===z-1?' You may have started counting after the first note.':''),f)]}}})}};
+GEN.noteWrite=(r,n)=>{const kinds=r.shuffle(['w','h','q']),cl=clefs(r),signs=n>1?r.shuffle([r.pick(['#','b']),r.pick(['','n'])]):[r.pick(['#','b','n',''])];
+  return{title:'Draw notes',instr:'Draw each note on the staff. Use the correct kind of note and any sharp, flat or natural. <b>Look at the clef signs.</b>',
+   items:Array.from({length:n},(_,i)=>{const clef=cl[i%2],kd=kinds[i],a=signs[i%2],b=BOT[clef];let x;do x={d:b+r.int(9),a};while(['E♯','B♯','F♭','C♭'].includes(nname(x)));
+    const L=letter(x.d),nm=L+(a?ASYM[a]:''),right=kd==='w'?undefined:stemDir(x.d,clef),pic=(m,hd,st,c)=>cell(110,clef,(q,y)=>noteG(m,clef,q+26,y,{head:hd,stem:hd==='w'?undefined:st}),{end:1,cls:c});
+    return{w:'staff',mode:'note',clef,kd,prompt:`${cap(KN[kd])} note, ${nm}`,blank:()=>blankCell(150,clef),key:()=>pic(x,kd,right,'ans'),
+     grade(v){const k=v&&v.notes&&v.notes[0]&&v.notes[0][0],hd=k?k.k||kd:kd,pOk=!!k&&letter(k.d)===L,aOk=!!k&&(k.a||'')===a,nOk=pOk&&aOk&&hd===kd,sOk=!!k&&hd!=='w'&&!!v.stem&&(k.d===MID[clef]||v.stem===stemDir(k.d,clef)),near=k&&pOk?k.d:x.d,want=kd==='w'?undefined:stemDir(near,clef);let why='';
+      if(k){if(hd!==kd)why+=`You drew a ${KN[hd]} note. ${SYMTIP[kd]} `;if(!pOk)why+=`You drew ${letter(k.d)}. ${PLACE[clef]} `;else if(!aOk)why+=a?`It needs a ${a==='#'?'sharp':a==='b'?'flat':'natural'} in front of the note. `:'It needs no sign in front of the note. '}else why+=PLACE[clef]+' ';
+      if(kd!=='w'&&!sOk)why+=want==='down'?'Notes on the middle line or higher have stems down, on the left side.':'Notes below the middle line have stems up, on the right side.';
+      return[atom('noteWrite',k&&!pOk?'T1c':k&&hd!==kd?'T1a':k&&!aOk?'T1d':nOk&&kd!=='w'&&!sOk?'T1s':'T1c',`Draw: ${this.prompt.toLowerCase().replace(/[^ ]+$/,nm)}`,kd==='w'?nOk:(nOk?.5:0)+(sOk?.5:0),k?`${nname(k)}, ${KN[hd]} note${hd==='w'?'':v.stem?', stem '+v.stem:', no stem'}`:'',`${nm}, ${KN[kd]} note${want?', stem '+want:''}`,why.trim(),{figY:k?pic(k,hd,v.stem,'mine'):'',figC:pic({d:near,a},kd,want,'ans')})]}}})}};
 GEN.drawInt=(r,n)=>{const sizes=r.shuffle([2,3,4,5,6,7,8]).slice(0,n),cl=clefs(r),dirs=r.shuffle(Array.from({length:n},(_,i)=>i%2===0));
   return{title:'Draw intervals',instr:'Draw the melodic intervals below using <b>quarter notes</b>. <b>Use stem placement rules.</b>',
    items:sizes.map((z,i)=>{const clef=cl[i%2],b=BOT[clef],up=n===1?r.chance(.5):dirs[i],s=up?b-1+r.int(11-z+1):b+9-r.int(11-z+1),t=s+(up?1:-1)*(z-1),giv={d:s,a:''},lab=`${up?'Up':'Down'} a${z===8?'n':''} ${ORD[z]}`;
-    const right=stemDir(t,clef),pic=(d,st,c)=>cell(150,clef,(x,y)=>noteG(giv,clef,x+14,y,{head:'q',stem:stemDir(s,clef)})+(d===null?'':`<g class="${c}">${noteG({d,a:''},clef,x+62,y,{head:'q',stem:st})}</g>`),{end:1});
+    const right=stemDir(t,clef),pic=(d,st,c,hd='q',a='')=>cell(150,clef,(x,y)=>noteG(giv,clef,x+14,y,{head:'q',stem:stemDir(s,clef)})+(d===null?'':`<g class="${c}">${noteG({d,a},clef,x+62,y,{head:hd,stem:hd==='w'?undefined:st})}</g>`),{end:1});
     return{w:'staff',mode:'interval',clef,given:giv,prompt:lab,blank:()=>cell(150,clef,(x,y)=>noteG(giv,clef,x+12,y,{head:'q',stem:stemDir(s,clef)})),key:()=>pic(t,right,'ans'),
-     grade(v){const k=v&&v.notes&&v.notes[0]&&v.notes[0][0],nOk=!!k&&k.d===t,sOk=!!k&&!!v.stem&&(k.d===MID[clef]||v.stem===stemDir(k.d,clef));let why='';
-      if(!nOk)why+=`Count the given note as 1 and go ${up?'up':'down'}: ${Array.from({length:z},(_,j)=>letter(s+(up?j:-j))+' '+(j+1)).join(', ')}. `;
-      if(!sOk)why+=k&&!v.stem?'The note still needs a stem. ':'';
+     grade(v){const k=v&&v.notes&&v.notes[0]&&v.notes[0][0],kw=k?kindWrong([k],'q'):'',nOk=!!k&&k.d===t&&!kw&&!k.a,sOk=!!k&&k.k!=='w'&&!!v.stem&&(k.d===MID[clef]||v.stem===stemDir(k.d,clef));let why=kw;
+      if(k&&k.a)why+='This one needs no sharp or flat. ';
+      if(!k||k.d!==t)why+=`Count the given note as 1 and go ${up?'up':'down'}: ${Array.from({length:z},(_,j)=>letter(s+(up?j:-j))+' '+(j+1)).join(', ')}. `;
+      if(!sOk)why+=k&&k.k!=='w'&&!v.stem?'The note still needs a stem. ':'';
       if(!sOk||!nOk)why+=right==='down'?'Notes on the middle line or higher have stems down, on the left side.'+(t===MID[clef]?' On the middle line, up is fine too.':''):'Notes below the middle line have stems up, on the right side.';
-      return[atom('drawInt',nOk?'T1s':'T1e',`Draw ${lab.toLowerCase()} from ${letter(s)}`,(nOk?.5:0)+(sOk?.5:0),k?`${letter(k.d)}, ${v.stem?'stem '+v.stem:'no stem'}`:'',`${letter(t)}, stem ${right}`,why,{figY:k?pic(k.d,v.stem,'mine'):'',figC:pic(t,right,'ans')})]}}})}};
+      return[atom('drawInt',nOk?'T1s':'T1e',`Draw ${lab.toLowerCase()} from ${letter(s)}`,(nOk?.5:0)+(sOk?.5:0),k?`${nname(k)}${kindText([k],'q')}, ${v.stem&&k.k!=='w'?'stem '+v.stem:'no stem'}`:'',`${letter(t)}, stem ${right}`,why,{figY:k?pic(k.d,v.stem,'mine',k.k||'q',k.a):'',figC:pic(t,right,'ans')})]}}})}};
 
 /* ---------- Key signatures ---------- */
 const lastSharp=k=>{const c=MAJSIG[k];return c>0?`The last sharp is ${letter(SHARPS[c-1])}♯. Go up one half step and you land on ${k}.`:k==='F'?'One flat (B♭) is F Major. This is one to memorize.':'No sharps or flats is C Major.'};
@@ -105,15 +122,18 @@ GEN.keyId=(r,n,form)=>{const c=clefs(r);return{title:'Identify key signatures',i
   items:[...rot(form,2).map((k,i)=>keyItem(k,'M',c[i])),...rot(form,2,4).map((k,i)=>keyItem(k,'m',c[1-i]))]}};
 GEN.keyMajor=(r,n,form)=>({title:'Major key signatures',instr:'Identify the <b>Major</b> key for the key signature.',items:rot(form,n).map(k=>keyItem(k,'M',r.pick(['treble','bass'])))});
 GEN.keyMinor=(r,n,form)=>({title:'Minor key signatures',instr:'Identify the <b>minor</b> key for the key signature.',items:rot(form,n).map(k=>keyItem(k,'m',r.pick(['treble','bass'])))});
-/* returns '' when right, otherwise what is wrong; .note when placement is unusual */
+/* A key signature must have the right signs, in the right order, on the right lines and spaces. */
 function checkSig(key,count,clef){const want=sigAcc(count,clef),L=x=>letter(x.d)+ASYM[x.a],w=want.map(L),g=(key||[]).map(L);
   const miss=w.filter(x=>!g.includes(x)),extra=g.filter((x,i)=>!w.includes(x)||g.indexOf(x)!==i);
   if(miss.length||extra.length)return{ok:false,msg:[miss.length?'It is missing '+miss.join(', ')+'.':'',extra.length?[...new Set(extra)].join(', ')+(extra.length>1?' do':' does')+' not belong.':''].join(' ').trim()};
-  return{ok:true,note:same((key||[]).map(x=>x.d),want.map(x=>x.d))?'':'The right sharps or flats are there. In printed music they always go in the same order and on the same lines and spaces, as shown.'}}
-GEN.keyWrite=(r,n,form)=>{const c=clefs(r);return{title:'Write key signatures',instr:'Draw the key signature for each <b>Major</b> key. <b>Look at the clef signs.</b> If a key has no sharps or flats, choose “None.”',pinstr:'Draw the key signature for each <b>Major</b> key. <b>Look at the clef signs.</b> If a key has no sharps or flats, write “none.”',
+  const wide=w.length>1,kind=wide?(count>0?'sharps':'flats'):(count>0?'sharp':'flat');
+  if(!same(g,w))return{ok:false,place:1,msg:`You have the right ${kind}, but they are out of order. The order is ${w.join(', ')}.`};
+  if(!same((key||[]).map(x=>x.d),want.map(x=>x.d)))return{ok:false,place:1,msg:`You have the right ${kind} in the right order, but not every one is on its usual line or space. Compare yours with the answer.`};
+  return{ok:true}}
+GEN.keyWrite=(r,n,form)=>{const c=clefs(r);return{title:'Write key signatures',instr:'Draw the key signature for each <b>Major</b> key. <b>Look at the clef signs.</b> If a key has none, choose “No sharps or flats.”',pinstr:'Draw the key signature for each <b>Major</b> key. <b>Look at the clef signs.</b> If a key has no sharps or flats, write “none.”',
   items:rot(form,n,1).map((k,i)=>{const clef=c[i%2],count=MAJSIG[k];return{w:'staff',mode:'key',clef,prompt:k+' Major',blank:()=>blankCell(190,clef),key:()=>sigCell(sigAcc(count,clef),clef,{w:190,cls:'ans'})+(count?'':'<i>none</i>'),
    grade(v){const key=v&&v.key||[],done=!!v&&(key.length||v.none),ch=checkSig(key,count,clef),ok=done&&ch.ok;
-    return[atom('keyWrite','T4w',`Draw the ${k} Major key signature`,ok,done?(key.length?key.map(nname).join(', '):'none'):'',sigNames(count),(ok?ch.note:(done?ch.msg+' ':'')+(count>0?`Sharps always come in this order: F C G D A E B. To find a key, stop at the sharp just below its name: ${k} Major stops at ${letter(SHARPS[count-1])}♯.`:k==='F'?'F Major has one flat, B♭.':'C Major has no sharps or flats.')),{note:ok&&!!ch.note,figY:key.length?sigCell(key,clef,{w:140,end:1,cls:'mine'}):'',figC:sigCell(sigAcc(count,clef),clef,{w:140,end:1,cls:'ans'})})]}}})}};
+    return[atom('keyWrite','T4w',`Draw the ${k} Major key signature`,ok,done?(key.length?key.map(nname).join(', '):'none'):'',sigNames(count),(ok?'':done&&ch.place?ch.msg:(done?ch.msg+' ':'')+(count>0?`Sharps always come in this order: F C G D A E B. To find a key, stop at the sharp just below its name: ${k} Major stops at ${letter(SHARPS[count-1])}♯.`:k==='F'?'F Major has one flat, B♭.':'C Major has no sharps or flats.')),{figY:key.length?sigCell(key,clef,{w:140,end:1,cls:'mine'}):'',figC:sigCell(sigAcc(count,clef),clef,{w:140,end:1,cls:'ans'})})]}}})}};
 
 /* ---------- Triads ---------- */
 const TRIWHY=(k,q)=>{const t=triad(k,q,4).map(nname);return`${k} ${qual(q)} is ${t.join(', ')}. In a ${qual(q)} triad, the bottom two notes are ${q==='M'?'4':'3'} half steps apart and the top two are ${q==='M'?'3':'4'}.`};
@@ -130,9 +150,9 @@ GEN.triSpell=(r,n,form)=>({title:'Spell triads',instr:'Spell the triads on the b
 function gotNotes(v){return(v&&v.notes||[]).flat().filter(Boolean)}
 GEN.triWrite=(r,n,form)=>{const c=clefs(r);return{title:'Write triads',instr:'Draw the following root-position triads using <b>whole</b> notes. <b>Look at clef signs.</b>',items:r.shuffle(modes(form,n,6)).map(([k,q],i)=>{const clef=c[i%2],t=triad(k,q,tonicOct(k,clef));
   return{w:'staff',mode:'triad',clef,cols:1,prompt:`${k} ${qual(q)}`,blank:()=>blankCell(190,clef),key:()=>chordCell(t,clef,{w:190,cls:'ans'}),
-   grade(v){const g=gotNotes(v).sort((a,b)=>a.d-b.d),shape=g.length===3&&g[1].d-g[0].d===2&&g[2].d-g[1].d===2,ok=shape&&t.every((x,j)=>letter(g[j].d)===letter(x.d)&&ACC[g[j].a||'']===ACC[x.a||'']);
-    const why=!g.length?'':g.length!==3?'A triad needs three notes. ':!shape?'A root-position triad stacks up evenly, all on lines or all in spaces. ':letter(g[0].d)!==k?`The bottom note must be ${k}. `:'The notes are in the right places, so check the sharps and flats. ';
-    return[atom('triWrite','T3w',`Draw a ${k} ${qual(q)} triad`,ok,g.map(nname).join(', '),t.map(nname).join(', '),why+TRIWHY(k,q),{figY:g.length?chordCell(g,clef,{end:1,cls:'mine'}):'',figC:chordCell(t,clef,{end:1,cls:'ans'})})]}}})}};
+   grade(v){const g=gotNotes(v).sort((a,b)=>a.d-b.d),kw=kindWrong(g,'w'),shape=g.length===3&&g[1].d-g[0].d===2&&g[2].d-g[1].d===2,ok=shape&&!kw&&t.every((x,j)=>letter(g[j].d)===letter(x.d)&&ACC[g[j].a||'']===ACC[x.a||'']);
+    const why=!g.length?'':g.length!==3?'A triad needs three notes. ':!shape?'A root-position triad stacks up evenly, all on lines or all in spaces. ':letter(g[0].d)!==k?`The bottom note must be ${k}. `:kw||'The notes are in the right places, so check the sharps and flats. ';
+    return[atom('triWrite','T3w',`Draw a ${k} ${qual(q)} triad`,ok,g.map(nname).join(', ')+kindText(g,'w'),t.map(nname).join(', '),why+TRIWHY(k,q),{figY:g.length?cell(100,clef,(x,y,w)=>mineChord(g,clef,(x+w)/2-2,y),{end:1,cls:'mine'}):'',figC:chordCell(t,clef,{end:1,cls:'ans'})})]}}})}};
 
 /* ---------- Five-note scales ---------- */
 const PAT={M:'whole, whole, half, whole',m:'whole, half, whole, whole'};
@@ -160,15 +180,15 @@ GEN.scaleWrite=(r,n,form)=>{const c=clefs(r),use=n===1?modes(form,1,3):r.shuffle
   return{title:'Write scales',instr:'Draw the following 5-note scales using <b>whole</b> notes, going up. For <b>Major</b>, you may use a key signature or accidentals. For <b>minor</b>, use accidentals only. <b>Look at clef signs.</b>',
    items:use.map(([k,q],i)=>{const clef=c[i%2],t=penta(k,q,tonicOct(k,clef)),cnt=MAJSIG[k];
     return{w:'staff',mode:'scale',clef,cols:5,allowKey:q==='M',prompt:`${k} ${qual(q)}`,blank:()=>blankCell(312,clef),key:()=>q==='M'&&cnt?`<span class="two">${scaleCell(t,clef,{w:250,cls:'ans'})}<i>or</i>${scaleCell(plain(t),clef,{w:290,sig:sigAcc(cnt,clef),cls:'ans'})}</span>`:scaleCell(t,clef,{w:250,cls:'ans'}),
-     grade(v){const cols=v&&v.notes||[],g=[0,1,2,3,4].map(j=>cols[j]&&cols[j][0]),have=g.filter(Boolean),key=v&&v.key||[],sg=key.length>0,ch=sg?checkSig(key,cnt,clef):{ok:true,note:''};
+     grade(v){const cols=v&&v.notes||[],g=[0,1,2,3,4].map(j=>cols[j]&&cols[j][0]),have=g.filter(Boolean),key=v&&v.key||[],sg=key.length>0,ch=sg?checkSig(key,cnt,clef):{ok:true};
       const places=have.length===5&&g.every((x,j)=>letter(x.d)===letter(t[j].d)&&x.d-g[0].d===j);const sm=Object.fromEntries(key.map(x=>[letter(x.d),x.a]));
       const eff=x=>ACC[x.a||(sg?sm[letter(x.d)]||'':'')],pit=places&&g.every((x,j)=>eff(x)===ACC[t[j].a]);
-      const ok=places&&pit&&ch.ok&&(!sg||q==='M');const red=ok&&sg&&g.some(x=>x.a);let why='';
-      if(ok)why=red?'Correct. The key signature already covers those sharps or flats, so you don’t need to write them beside the notes too.':ch.note;
-      else{if(have.length||sg){if(!places)why=have.length<5?'A 5-note scale needs five notes. ':`Start on ${k} and fill every line and space in a row. `;else if(sg&&!ch.ok)why=`Your key signature for ${k} Major isn’t complete. ${ch.msg} It has to show the whole key, even sharps or flats that aren’t in the five notes. `;else why='The notes are in the right places, so check the sharps and flats. '}
+      const kw=kindWrong(have,'w'),ok=places&&pit&&!kw&&ch.ok&&(!sg||q==='M');const red=ok&&sg&&g.some(x=>x.a);let why='';
+      if(ok)why=red?'Correct. The key signature already covers those sharps or flats, so you don’t need to write them beside the notes too.':'';
+      else{if(have.length||sg){if(!places)why=have.length<5?'A 5-note scale needs five notes. ':`Start on ${k} and fill every line and space in a row. `;else if(sg&&!ch.ok)why=ch.place?ch.msg+' ':`Your key signature for ${k} Major isn’t right. ${ch.msg} It has to show the whole key, even sharps or flats that aren’t in the five notes. `;else why=kw||'The notes are in the right places, so check the sharps and flats. '}
        why+=SCWHY(k,q)+(q==='M'&&cnt?` With a key signature, draw ${sigNames(cnt)} first and then plain notes.`:!t.some(x=>x.a)?' This one needs no sharps or flats.':'')}
-      const fy=have.length||sg?cell(262,clef,(x,y,w)=>{const gp=(w-x-12)/5;return g.map((n,j)=>n?noteG(n,clef,x+14+j*gp,y):'').join('')},{sig:key,end:1,cls:'mine'}):'';
-      return[atom('scaleWrite','T4s',`Draw a ${k} ${qual(q)} 5-note scale`,ok,(sg?'key signature '+key.map(nname).join(', ')+'; ':'')+have.map(nname).join(' '),t.map(nname).join(' '),why,{note:red||(ok&&!!ch.note),figY:fy,figC:scaleCell(t,clef,{w:240,end:1,cls:'ans'})})]}}})}};
+      const fy=have.length||sg?cell(262,clef,(x,y,w)=>{const gp=(w-x-12)/5;return g.map((n,j)=>n?mineNote(n,clef,x+14+j*gp,y):'').join('')},{sig:key,end:1,cls:'mine'}):'';
+      return[atom('scaleWrite','T4s',`Draw a ${k} ${qual(q)} 5-note scale`,ok,(sg?'key signature '+key.map(nname).join(', ')+'; ':'')+have.map(nname).join(' ')+kindText(have,'w'),t.map(nname).join(' '),why,{note:red,figY:fy,figC:scaleCell(t,clef,{w:240,end:1,cls:'ans'})})]}}})}};
 
 /* ---------- Rhythm ---------- */
 const BARS={
@@ -282,7 +302,7 @@ GEN.find=(r,n,form)=>({title:'Find it in the music',per:5,instr:'Choose a term, 
 
 /* ---------- Assembling a test ---------- */
 const PLAN={ear:[['hl',2],['earTri',2],['earInt',2],['earScale',2],['earRhythm',1],['earDir',1]],
- theory:[['names',6],['intervals',3],['drawInt',4],['keyId',4],['keyWrite',2],['triId',2],['triName',2],['triSpell',2],['triWrite',2],['scaleId',3],['scaleName',2],['scaleWrite',3],['bars',1],['missNote',4],['missRest',4],['timesig',3],['beats',4],['symbols',6],['find',2],['match',1]]};
+ theory:[['names',4],['noteWrite',2],['intervals',3],['drawInt',4],['keyId',4],['keyWrite',2],['triId',2],['triName',2],['triSpell',2],['triWrite',2],['scaleId',3],['scaleName',2],['scaleWrite',3],['bars',1],['missNote',4],['missRest',4],['timesig',3],['beats',4],['symbols',6],['find',2],['match',1]]};
 const secPts=s=>s.items.length*(s.per||1);
 function buildTest(form,kind='full'){const r=rng(form*31+7),out=[];
   const all=r.shuffle(Object.keys(BARS));                                // six meters, each used once

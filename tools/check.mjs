@@ -8,8 +8,10 @@ const sp=new URL('../private/sample-lines.json',import.meta.url),SAMPLE=fs.exist
 const right=it=>it.w==='choice'?it.ans:it.ans?it.ans:it.w==='bars'?it.want:it.w==='match'?it.right.map(x=>it.left.indexOf(x.t)):it.w==='find'?it.p.terms.map(t=>it.good(t)):null;
 function staffAns(it){const ask=it.grade(undefined)[0],c=ask.correct; // rebuild the notes from the written answer
   const P=s=>{const a=s[1]==='♯'?'#':s[1]==='♭'?'b':'';return{l:s[0],a}},b=X.BOT[it.clef],up=(l,from)=>{let d=from;while(X.letter(d)!==l)d++;return d};
+  if(it.mode==='note'){const m=/^([A-G])(.?), (\w+) note(?:, stem (\w+))?/.exec(c),a={'♯':'#','♭':'b','♮':'n'}[m[2]]||'',z=X.BOT[it.clef];for(let d=z;d<z+9;d++)if(X.letter(d)===m[1]){const mk=(k,st,A=a)=>({notes:[[{d,a:A,k}]],stem:st}),k={whole:'w',half:'h',quarter:'q'}[m[3]];if(!new RegExp('^'+m[3],'i').test(it.prompt))fail('note kind',0);
+      if(it.grade(mk(k==='w'?'h':'w','up'))[0].earned)fail('wrong kind accepted',0);if(it.grade(mk(k,m[4],a==='b'?'':'b'))[0].earned>.5)fail('wrong sign accepted',0);if(it.grade(mk(k,m[4]))[0].earned===1)return mk(k,m[4])}fail('note not drawable',0);return null}
   if(it.mode==='interval'){const m=/^(.), stem (\w+)/.exec(c);const z=+/(\d)/.exec(it.prompt)[1],d=it.given.d+(it.prompt[0]==='U'?1:-1)*(z-1);if(X.letter(d)!==m[1])fail('interval letter',0);return{notes:[[{d,a:''}]],stem:m[2]}}
-  if(it.mode==='key')return c==='none'?{none:1,key:[]}:{key:c.split(', ').map(s=>{const p=P(s);return{d:up(p.l,b),a:p.a}})};
+  if(it.mode==='key')return c==='none'?{none:1,key:[]}:(()=>{const sg=c.split(', ').map(s=>{const p=P(s);return p}),S=[38,35,39,36,33,37,34],F=[34],o=it.clef==='bass'?14:0,k=sg.map((p,i)=>({d:(p.a==='#'?S:F)[i]-o,a:p.a}));k.forEach((n,i)=>X.letter(n.d)!==sg[i].l&&fail('sig order',0));if(k.length>1){if(it.grade({key:[k[1],k[0],...k.slice(2)]})[0].earned)fail('sig order accepted',0)}if(it.grade({key:k.map((n,i)=>i?n:{...n,d:n.d+(n.d>30?-7:7)})})[0].earned)fail('sig octave accepted',0);return{key:k}})();
   let d=b-1;const ns=c.split(/[ ,]+/).map(s=>{const p=P(s);d=up(p.l,d);return{d:d++,a:p.a}});return it.mode==='triad'?{notes:[ns]}:{notes:ns.map(n=>[n])}}
 const seen=new Map,cov=[];
 for(let f=1;f<=N;f++){const t=X.buildTest(f);if(t.pts!==100)fail('total '+t.pts,f);
