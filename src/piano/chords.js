@@ -48,9 +48,9 @@ function listenChords(steps,o={}){
   over(){const h=last();if(!h||!h.v)return false;const q=now-h.last,r=result();return r.fits&&!r.extra.length?q>1.5:r.done?q>4:q>9},
   frame(t,P,level,sp){now=t;const h=hits.at(-1);if(h&&t<h.last+.35)for(let m=24;m<104;m++)if(P[m]>(h.P[m]||0))h.P[m]=P[m];if(!sp)return;
    const f=Math.max(...sp.slice(45,240));past.push({t,sp,f,up:0});if(past.length>70)past.shift();const n=past.length,z=past[n-1];if(n<4)return;
-   if(!hits.length){if(t>.3)hush.push(f);if(hush.length>100)hush.shift();floor=hush.length>5?hush.slice().sort((a,b)=>a-b)[hush.length>>2]:-1e9}
+   if(!hits.length){if(t>.3)hush.push(f);if(hush.length>30)hush.shift();floor=hush.length>5?hush.slice().sort((a,b)=>a-b)[hush.length>>2]:-1e9}
    const loud=Math.max(top,...past.slice(-30).map(x=>x.f));z.up=lift(sp,past[n-3].sp,loud-38);const y=past[n-2];
-   if(y.up>=RISE&&y.up>=z.up&&y.up>=past[n-3].up&&y.f>loud-25&&y.f>floor+10&&t>.35){if(h&&y.t-h.t<JOIN){if(y.f>h.f+12){h.t=y.t;h.f=y.f}if(y.t-h.last>.04){h.last=y.t;h.v=null}}else if(!h||y.t-h.last>.25){if(h)settle(h,y.t-.05);hits.push({f:y.f,t:y.t,last:y.t,P:Float32Array.from(P),before:past[Math.max(0,n-5)].sp,up:y.up,v:null})}}
+   if(y.up>=RISE&&y.up>=z.up&&y.up>=past[n-3].up&&Math.max(y.f,z.f)>loud-25&&(Math.max(y.f,z.f)>floor+8||y.up>=3)&&y.t>.5){if(h&&y.t-h.t<JOIN){if(y.f>h.f+12){h.t=y.t;h.f=y.f}if(y.t-h.last>.04){h.last=y.t;h.v=null}}else if(!h||y.t-h.last>.25){if(h)settle(h,y.t-.05);hits.push({f:y.f,t:y.t,last:y.t,P:Float32Array.from(P),before:past[Math.max(0,n-5)].sp,up:y.up,v:null})}}
    const g=hits.at(-1);if(g&&t>g.last+.4&&(!g.v||t<g.last+LONG+.05))settle(g,g===h?t:null)},
   end(why='stopped'){const h=hits.at(-1);if(h)settle(h);stale=true;return result(why)}}}
 /* what the page says about a take */
