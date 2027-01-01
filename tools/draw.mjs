@@ -1,7 +1,7 @@
 /* Drags notes and signs onto the staff with a real mouse and real touches, and checks that correct drawings earn full credit */
 import {createRequire} from 'module';const require=createRequire('/');const{chromium}=require('playwright');import path from 'path';
 const b=await chromium.launch(),out=process.argv[2];let bad=0,n=0;const no=(...a)=>{bad++;console.log(...a)};
-await Promise.all([{viewport:{width:1100,height:900}},{viewport:{width:375,height:740},hasTouch:true,isMobile:true}].map(async(o,ph)=>{const c=await b.newContext(o),p=await c.newPage(),cdp=await c.newCDPSession(p),who=ph?'phone':'desktop';p.on('pageerror',e=>no(who,e.message));await p.goto('file://'+path.resolve('docs/index.html'));
+await Promise.all([{viewport:{width:1100,height:900}},{viewport:{width:375,height:740},hasTouch:true,isMobile:true}].map(async(o,ph)=>{const c=await b.newContext(o),p=await c.newPage(),cdp=await c.newCDPSession(p),who=ph?'phone':'desktop';p.on('pageerror',e=>no(who,e.message));await p.goto('file://'+path.resolve('index.html'));
  const at=async(x,y)=>{const[r,w]=await p.locator('[data-staff]').first().evaluate(e=>{const r=e.getBoundingClientRect();return[{x:r.x,y:r.y,w:r.width,h:r.height},e.viewBox.baseVal.width]});return[r.x+x/w*r.w,r.y+y/134*r.h]};
  const go=async(a,z)=>{if(!ph){await p.mouse.move(...a);await p.mouse.down();await p.mouse.move((a[0]+z[0])/2,(a[1]+z[1])/2);await p.mouse.move(...z);await p.mouse.up();return}
    const t=(type,q)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:q?[{x:q[0],y:q[1]+(type==='touchMove'?44:0)}]:[]});await t('touchStart',a);await t('touchMove',[(a[0]+z[0])/2,(a[1]+z[1])/2]);await t('touchMove',z);await t('touchEnd')};

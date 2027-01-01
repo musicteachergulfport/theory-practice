@@ -6,7 +6,7 @@ This is independent practice material. It is not an official exam and is not aff
 
 ## Working on it
 
-- `src/` holds the app. `docs/index.html` is built from it, so don't edit that file directly.
+- `src/` holds the app. `index.html` is built from it, so don't edit that file directly.
 - Build: `node tools/build.mjs`
 - Check every question and answer: `node tools/check.mjs 9999`
 - Try it in a browser: `node tools/browse.mjs <folder for screenshots>` and `node tools/draw.mjs <folder>` (need Playwright)

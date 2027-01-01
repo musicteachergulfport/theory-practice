@@ -1,6 +1,6 @@
 /* Drives the built page like a student. Usage: browse.mjs <screenshot dir> */
 import {createRequire} from 'module';const require=createRequire('/');const{chromium}=require('playwright');import path from 'path';
-const out=process.argv[2],url='file://'+path.resolve('docs/index.html');const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+const out=process.argv[2],url='file://'+path.resolve('index.html');const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
 const errs=[];const mk=async(o)=>{const c=await b.newContext(o),p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));await p.goto(url);return p};
 const shot=(p,n,full=true)=>p.screenshot({path:`${out}/${n}.png`,fullPage:full});
 const wide=async(p,n)=>{const w=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);if(w>1)errs.push('sideways scroll '+n+' '+w)};
