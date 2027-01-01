@@ -1,5 +1,9 @@
 # Pre-College Technical Exam (the piano side): what was agreed
 
+Pages: `piano/` is the exam and practice. `piano/testing/` is the teacher's listening test.
+The judge is a bobblehead (Bach, Beethoven or Mozart, the student picks). The head wobbles at every note heard, right or wrong, so it gives no hints.
+Mock exam: 24 things, 90 points, plus 10 for technique (steady notes 5, hands landing together 5). The clock runs only while the student is playing or getting ready to. A slip and a fresh start with no pause, then right, costs one point. Anything the app cannot hear after three tries is left out of the score.
+
 The app listens, the student plays: words on screen speak to the player.
 
 Order: 1. listening test page (`piano/`), tried on the teacher's piano. 2. Grade 6 technical skills (practice and mock exam). 3. Grade 6 sight-reading.
