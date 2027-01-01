@@ -1,19 +1,9 @@
 /* The follower on recordings of a real grand piano, played by a pretend student in a noisy room with a small microphone.
    Usage: hear.mjs <folder with the solo practice app's player/piano> [takes per skill] [part k of n, as k/n] [settings as JSON]
    What the listener hears is kept in a cache folder (HEAR_CACHE), so that settings can be compared in seconds. */
-import fs from 'fs';import vm from 'vm';import path from 'path';import{execFileSync}from'child_process';
-const[,,bank,per=6,part='0/1',opt='{}']=process.argv,[K,OF]=part.split('/').map(Number),R=new URL('../src/',import.meta.url),C=process.env.HEAR_CACHE||'/tmp/hear';fs.mkdirSync(C,{recursive:true});
-const c={console,atob,Float32Array,Uint32Array,Uint8Array,Int16Array,Math};vm.createContext(c);vm.runInContext(['glyphs.js','music.js','piano/skills.js','piano/ear.js','piano/follow.js'].map(f=>fs.readFileSync(new URL(f,R),'utf8')).join('\n')+'\nglobalThis.X={SKILLSET,KEYLIST,listenEar,listenModel,listenFollow,both}',c);const X=c.X,SR=48000;
-const M=X.listenModel(JSON.parse(fs.readFileSync(new URL('piano/ear.json',R)))),J=JSON.parse(fs.readFileSync(bank+'/index.json')),zone={},gain={};J.zones.forEach(([k,l,r])=>zone[k+'/'+l]=r);J.clips.forEach(([r,l,g])=>gain[r+'/'+l]=g);
-const clips={};function clip(r,l){const k=r+'-'+l;if(clips[k])return clips[k];const f=`${C}/${k}.f32`;if(!fs.existsSync(f)){const t=f+'.'+process.pid;execFileSync('ffmpeg',['-v','error','-i',`${bank}/${k}.mp3`,'-ac','1','-ar',SR,'-f','f32le',t]);fs.renameSync(t,f)}const b=fs.readFileSync(f),x=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length));let i=0;while(i<9600&&Math.abs(x[i])<.012)i++;return clips[k]=x.subarray(Math.max(0,i-140))}
-const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-/* one take: keys [{m,t,d,v}] -> what a small microphone hears */
-function render(keys,rnd,room){const gs=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.283*rnd()),n=Math.ceil((Math.max(...keys.map(k=>k.t+k.d))+1.2)*SR),x=new Float32Array(n),tune=2**((room.cents)/1200);
- for(const k of keys){const l=k.v<.45?0:k.v<.62?1:k.v<.8?2:3,r=zone[k.m+'/'+l],s=clip(r,l),q=2**((k.m-r)/12)*tune,a=10**((gain[r+'/'+l]+(k.v-1)*28)/20)*.1,o=Math.round(k.t*SR),rel=k.m<48?.1:.08;
-  for(let i=0;o+i<n;i++){const u=i*q,j=u|0;if(j+1>=s.length)break;const over=i/SR-k.d,g=over>0?Math.exp(-over/rel):1;if(g<1e-3)break;x[o+i]+=a*g*(s[j]+(s[j+1]-s[j])*(u-j))}}
- // room echo (a few dozen late reflections), thin microphone, noise
- const y=new Float32Array(n);for(let e=0;e<60;e++){const d=Math.round((.006+.34*rnd()**1.6)*SR),g=room.wet*Math.exp(-7*d/SR/.4)*(rnd()<.5?-1:1);for(let i=d;i<n;i++)y[i]+=g*x[i-d]}
- let hp=0,px=0;const al=1/(1+2*Math.PI*room.hp/SR);let e=0;for(let i=0;i<n;i++){const v=x[i]+y[i];hp=al*(hp+v-px);px=v;y[i]=hp;e+=hp*hp}e=Math.sqrt(e/n);for(let i=0;i<n;i++)y[i]=.05*(y[i]/e*.3+.3*room.noise*gs());return y}
+import fs from 'fs';import{sim}from'./sim.mjs';
+const[,,bank,per=6,part='0/1',opt='{}']=process.argv,[K,OF]=part.split('/').map(Number),C=process.env.HEAR_CACHE||'/tmp/hear';fs.mkdirSync(C,{recursive:true});
+const{X,M,SR,rng,render}=sim(bank,C);
 /* hear.mjs <bank> --wav <file> <[[key, time, length, strength], ...]>: one take as a sound file, for a pretend microphone */
 if(per==='--wav'){const[,,,,file,list]=process.argv,y=render(JSON.parse(list).map(([m,t,d,v])=>({m,t,d,v})),rng(5),{cents:-6,wet:.1,hp:90,noise:.03}),n=y.length+SR*25,b=Buffer.alloc(44+n*2);b.write('RIFF',0);b.writeUInt32LE(36+n*2,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(SR,24);b.writeUInt32LE(SR*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*2,40);for(let i=0;i<y.length;i++)b.writeInt16LE(Math.max(-1,Math.min(1,y[i]*4))*32767,44+i*2);for(let i=y.length;i<n;i++)b.writeInt16LE((Math.random()-.5)*60,44+i*2);fs.writeFileSync(file,b);process.exit(0)}
 const KINDS=['clean','clean','clean','wrong','leftout','restart'];

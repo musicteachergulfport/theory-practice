@@ -52,7 +52,7 @@ function listenFollow(steps,o={}){
   stale=false;return best={steps:out,wrong,upto,done:upto===N&&at[N-1]>=0,shift:s,onehand:n>2&&z/n>.6}}
  function closeUp(t){const q=sounds.at(-1);if(!q||q.closed||t-q.t<WIDE+.06)return;q.closed=true;stale=true;if(lv.length){q.lv=Math.max(0,...lv.filter(x=>x[0]>=q.t-.03&&x[0]<=q.t+WIDE).map(x=>x[1]));if(!on&&q.lv>6*floor&&q.keys.some(k=>k[1]>=.5)){on=true;lastStrong=q.t}if(on)top=Math.max(top,q.lv)}else on=true;
   for(const[u,P]of hist)if(u>=q.t-.05&&u<=q.t+WIDE)for(let m=24;m<104;m++)if(P[m]>(q.P[m]||0))q.P[m]=P[m]}
- return{result,sounds,heard,get quiet(){return now-lastStrong},get started(){return on},
+ return{result,sounds,heard,over(){const q=now-lastStrong;return on&&(result().done?q>1.5:q>6)},get quiet(){return now-lastStrong},get started(){return on},
   frame(t,P,level,sp){now=t;if(sp)for(const q of sounds.slice(-2))if(t>q.t+.17&&t<q.t+.37){q.sp=q.sp?q.sp.map((v,k)=>Math.max(v,sp[k])):Array.from(sp);q.top=null;stale=true}if(level!=null){lv.push([t,level]);if(!on){quiet.push(level);if(quiet.length>300)quiet.shift();if(quiet.length%10==0||!floor)floor=Math.max(1e-7,quiet.slice().sort((a,b)=>a-b)[quiet.length>>1])}else if(lv.length>100)lv.shift()}hist.push([t,Float32Array.from(P)]);const one=prev[1],two=prev[0],at=t-.01;
    for(let m=24;m<104;m++)if(one[m]>=YES&&one[m]>=two[m]&&one[m]>P[m]&&!(at-lastAt[m]<.09)){lastAt[m]=at;let q=sounds.at(-1);if(one[m]>=.5&&(!on||level==null||level>=.05*top))lastStrong=t;
      if(!q||at-q.t>WIDE){if(q)closeUp(1e9);q={t:at,keys:[],P:{}};sounds.push(q)}q.keys.push([m,one[m]])}

@@ -11,10 +11,10 @@ const SKILLSET={
  five:{n:'Five-note scale',how:'Hands together, up and down.',make(key){const d=place4(key,60);return[0,1,2,3,4,3,2,1,0].map(g=>both(key,d,[g]))}},
  octave:{n:'Octave scale',how:'One octave, up and down.',majorOnly:1,hands:1,make(key,hand){const d=place4(key,60);return[0,1,2,3,4,5,6,7,6,5,4,3,2,1,0].map(g=>both(key,d,[g],hand))}},
  triad:{n:'Triad',how:'Root position, hands together.',make(key){return[both(key,place4(key,60),[0,2,4])]}},
- prog:{n:'Chord progression',how:'I, V6 or V6/5, I. Full chords in both hands.',make(key){const d=place4(key,60),I=both(key,d,[0,2,4]),L=key.q==='m'?1:0;
-   return[I,five(key,d,L),both(key,d,[0,2,4])]}},
+ prog:{n:'Chord progression',how:'I, V6 or V6/5, I. Full chords in both hands.',make(key,hand,form){const d=place4(key,60),I=both(key,d,[0,2,4]),L=key.q==='m'?1:0;
+   return[I,five(key,d,L,form),both(key,d,[0,2,4])]}},
  arp:{n:'Arpeggio',how:'Four octaves, hands taking turns. Left crosses over to the top note, then back down.',make(key){const d=place4(key,29),up=[];for(let o=0;o<4;o++)for(const g of[0,2,4])up.push({...degree(key,d,o*7+g),h:o%2?'R':'L'});
    const top={...degree(key,d,28),h:'L'};return[...up,top,...up.slice().reverse()].map(x=>({n:[x]}))}}};
 function both(key,d,gs,hand='B'){const n=[];if(hand!=='R')gs.forEach(g=>n.push({...degree(key,d-7,g),h:'L'}));if(hand!=='L')gs.forEach(g=>n.push({...degree(key,d,g),h:'R'}));return{n}}
-/* V6 (7 2 5 of the scale) or V6/5 (7 2 4 5, or 7 4 5). Printed as V6. The 2nd and 4th are each optional, but one of them has to be there. */
-function five(key,d,L){return{n:[['L',-7],['R',0]].flatMap(([h,o])=>[{...degree(key,d+o,-1,L),h},{...degree(key,d+o,1),h,or:degree(key,d+o,3).m},{...degree(key,d+o,4),h}])}}
+/* form '6': V6 (7 2 5 of the scale). '65': V6/5 (7 4 5; the 2nd may be there too). Otherwise either one will do. alt: the other note, for writing it out. */
+function five(key,d,L,form){return{n:[['L',-7],['R',0]].flatMap(([h,o])=>{const two=degree(key,d+o,1),four=degree(key,d+o,3);return[{...degree(key,d+o,-1,L),h},form==='65'?{...four,h,also:two.m,alt:two}:form==='6'?{...two,h,not:four.m,alt:four}:{...two,h,or:four.m,alt:four},{...degree(key,d+o,4),h}]})}}
