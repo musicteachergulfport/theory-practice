@@ -5,7 +5,7 @@ const PARTN={five:'Five-note scales',octave:'One-octave scales',triad:'Triads',p
 const keysFor=s=>KEYLIST.filter(k=>!SKILLSET[s].majorOnly||(k.q==='M'&&ALLOWED[s].includes(k.k)));
 const mix=(a,R=Math.random)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 /* like the judge: a few keys from each category, never all of them */
-function pickTest(R=Math.random){return PARTS.flatMap(([skill,pts,[M,m]])=>{const ks=keysFor(skill),hands=skill==='octave'?mix(['B','R','L'],R):[];return mix([...mix(ks.filter(k=>k.q==='M'),R).slice(0,M),...mix(ks.filter(k=>k.q==='m'),R).slice(0,m)],R).map((key,i)=>({skill,key,pts,hand:hands[i]||'B',form:''}))})}
+function pickTest(R=Math.random){return PARTS.flatMap(([skill,pts,[M,m]])=>{const ks=keysFor(skill);return mix([...mix(ks.filter(k=>k.q==='M'),R).slice(0,M),...mix(ks.filter(k=>k.q==='m'),R).slice(0,m)],R).map(key=>({skill,key,pts,hand:'B',form:''}))})}
 /* one try: fed with what the microphone hears, it says when the playing is over and what it was.
    restart: the student slipped, started over without waiting, and the last run was right. */
 function oneTry(item){const steps=SKILLSET[item.skill].make(item.key,item.hand,item.form),st=steps.map(s=>s.n),chords=item.skill==='triad'||item.skill==='prog',mk=()=>chords?listenChords(st):listenFollow(st),fr=[];let F=mk(),t0=null,now=0;
@@ -20,7 +20,7 @@ function oneTry(item){const steps=SKILLSET[item.skill].make(item.key,item.hand,i
    return{verdict:v,again,item,skill:item.skill,key:item.key,hand:item.hand,form:item.form,steps,chords,res,follow,how:v==='right'&&!chords?control(res,st,at):null}}}}
 /* a whole scale or arpeggio after a fresh start, with a single note too blended to be sure of */
 const nearly=r=>verdictOf(r)==='again'&&!r.wrong.length&&!r.onehand&&r.steps.every(s=>s.t)&&r.steps.flatMap(s=>s.keys).filter(k=>k==='unsure').length===1;
-/* technique, as far as a microphone can judge it: how steady the notes are, and how well two hands land together. Each 0 to 1. */
+/* advice on technique, as far as a microphone can judge it (the technique points themselves go to everyone): how steady the notes are, and how well two hands land together. Each 0 to 1. */
 const slope=(x,good,bad)=>Math.max(0,Math.min(1,(bad-x)/(bad-good)));
 function control(r,st,fr){const on=[],gap=[];let j=0;r.steps.forEach((s,i)=>{if(s.t==null)return;on.push(s.t);if(st[i].length<2)return;while(j<fr.length&&fr[j].t<s.t-.14)j++;const b=st[i].map(()=>[0,0]);for(let k=j;k<fr.length&&fr[k].t<s.t+.14;k++)st[i].forEach((x,n)=>{const p=fr[k].P[x.m+r.shift];if(p>b[n][0])b[n]=[p,fr[k].t]});if(b[0][0]>.3&&b[1][0]>.3)gap.push(Math.abs(b[1][1]-b[0][1]))});
  const io=on.slice(1).map((t,i)=>t-on[i]),mid=a=>a.slice().sort((x,y)=>x-y)[a.length>>1],off=io.map((v,i)=>Math.abs(Math.log(v/mid(io.slice(Math.max(0,i-2),i+3))))),mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
@@ -31,5 +31,5 @@ function newExam(items){return{items:items.map(it=>({...it,tries:0,unsure:0,got:
 function mark(x,o){x.log.push(o);if(o.verdict==='again'){if(++x.unsure<3)return'unsure';x.got=null;x.unheard=true;return'unheard'}
  x.tries++;if(o.verdict==='right'){if(o.again)x.tries++;x.got=Math.max(0,x.pts-x.tries+1);return'right'}if(x.tries>=x.pts){x.got=0;return'spent'}return'retry'}
 function tally(E){const rows=PARTS.map(([skill])=>{const a=E.items.filter(x=>x.skill===skill),b=a.filter(x=>!x.unheard);return{skill,n:PARTN[skill],got:b.reduce((s,x)=>s+(x.got||0),0),of:b.reduce((s,x)=>s+x.pts,0),items:a}});
- const how=E.items.filter(x=>x.got>0).map(x=>x.log.at(-1).how).filter(Boolean),avg=k=>{const a=how.map(h=>h[k]).filter(v=>v!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null},steady=avg('steady'),together=avg('together'),seen=Math.min(1,how.length/3);
- const tech=Math.round(seen*TECH/2*((steady??0)+(together??steady??0))),got=rows.reduce((s,r)=>s+r.got,0)+tech,of=rows.reduce((s,r)=>s+r.of,0)+TECH;return{rows,tech,steady,together,got,of,pct:Math.round(100*got/of)}}
+ const how=E.items.filter(x=>x.got>0).map(x=>x.log.at(-1).how).filter(Boolean),avg=k=>{const a=how.map(h=>h[k]).filter(v=>v!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null},steady=avg('steady'),together=avg('together');
+ const tech=TECH,got=rows.reduce((s,r)=>s+r.got,0)+tech,of=rows.reduce((s,r)=>s+r.of,0)+TECH;return{rows,tech,steady,together,got,of,pct:Math.round(100*got/of)}}

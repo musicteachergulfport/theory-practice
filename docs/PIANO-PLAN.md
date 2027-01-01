@@ -2,7 +2,7 @@
 
 Pages: `piano/` is the exam and practice. `piano/testing/` is the teacher's listening test.
 The judge is a bobblehead (Bach, Beethoven or Mozart, the student picks). The head wobbles at every note heard, right or wrong, so it gives no hints.
-Mock exam: 24 things, 90 points, plus 10 for technique (steady notes 5, hands landing together 5). The clock runs only while the student is playing or getting ready to. A slip and a fresh start with no pause, then right, costs one point. Anything the app cannot hear after three tries is left out of the score.
+Mock exam: 24 things, 90 points, plus 10 for technique, which everyone gets; the app only gives advice on steady notes and hands landing together. Octave scales are always hands together in the exam. The clock runs only while the student is playing or getting ready to. A slip and a fresh start with no pause, then right, costs one point. Anything the app cannot hear after three tries is left out of the score.
 
 The app listens, the student plays: words on screen speak to the player.
 
