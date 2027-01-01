@@ -21,6 +21,9 @@ function listenChords(steps,o={}){
    if(prev.has(m)&&r<4)continue;                                                       // the chord before, still ringing
    const k=(m-20)*3,c=Math.max(h.v[k-1],h.v[k],h.v[k+1]);if(Math.max(h.v[k-2],h.v[k+2])>c)continue;   // the slope of a neighbour
    const gone=st.some((x,j)=>keys[j]!=='right'&&forms(x).some(y=>Math.abs(y+s-m)<=4));extra.push({m,p:n,peak:p,deep:d,sure:from.length?own>(o.own2??99):seven&&(p>=8||d>-12||st.some((x,j)=>x.not&&x.not+s===m&&keys[j]!=='right'))||n>=(o.net??.3)||gone&&p>=13||p>=(o.sp??14)&&d>(o.sd??-14)})}
+  /* a wrong key right beside one that the other hand's overtones keep sounding: it blurs into its neighbour, but its own octave stands clear */
+  for(const m0 of want)for(const m of[m0-1,m0+1]){if(want.has(m)||prev.has(m)||want.has(m+12)||extra.some(e=>e.m===m))continue;const[p,d]=tall(h,m),[p2,d2]=tall(h,m+12);
+   if(p<(o.bp??4)||d<-17||p2<(o.op??20)||d2<-13||d2<tall(h,m0+12)[1]+5)continue;const from=on.filter(x=>x!==m&&[19,24,28,31].includes(m+12-x));if(from.some(x=>x>49&&d2<tall(h,x)[1]+5))continue;extra.push({m,p:h.P[m]||0,peak:p,deep:d,sure:true})}
   /* once one hand clearly has the 4th, the other hand's fainter one counts as well */
   if(extra.some(e=>four.has(e.m)&&e.sure))four.forEach(m=>{const e=extra.find(e=>e.m===m),[p,d]=tall(h,m);if(e)e.sure=true;else if(p>=4&&d>-30)extra.push({m,p:h.P[m]||0,peak:p,deep:d,sure:true})});
   const got=st.map(x=>{const f=[[x.m,x],[x.or||x.also,x.alt]].filter(([m])=>m&&there(h,m+s)===2).map(y=>y[1]);return f.length?f:null});
